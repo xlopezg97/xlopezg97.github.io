@@ -1,0 +1,2899 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Panel de vida</title>
+<!-- Para instalar el panel como app (icono en el móvil y el ordenador) -->
+<meta name="theme-color" content="#0d1117">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Panel">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
+<style>
+  :root {
+    --fondo: #0d1117;
+    --tarjeta: #161b22;
+    --borde: #262d38;
+    --texto: #e6edf3;
+    --suave: #8b96a5;
+    --agenda: #6ea8fe;
+    --vence: #f0883e;
+    --dinero: #3fb950;
+    --subs: #bc8cff;
+    --habitos: #f2cc60;
+    --salud: #ff7b93;
+    --hucha: #39c5cf;
+    --radio: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--fondo);
+    color: var(--texto);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .contenedor { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+
+  .banner {
+    background: color-mix(in srgb, #f85149 14%, var(--tarjeta));
+    border: 1px solid color-mix(in srgb, #f85149 55%, transparent);
+    border-radius: 12px; padding: 12px 16px; margin-bottom: 20px;
+    display: flex; gap: 12px; align-items: flex-start; font-size: 0.95rem;
+  }
+  .banner[hidden] { display: none; }
+  .banner svg { width: 22px; height: 22px; flex-shrink: 0; color: #f85149; margin-top: 1px; }
+  .banner b { display: block; margin-bottom: 2px; }
+  header { margin-bottom: 24px; position: relative; padding-right: 60px; }
+
+  /* Perfiles (estilo Netflix) */
+  .perfiles {
+    position: fixed; inset: 0; z-index: 20; background: var(--fondo);
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 32px; padding: 24px 16px;
+  }
+  body.eligiendo { overflow: hidden; }
+  body.eligiendo .perfiles { display: flex; }
+  body.eligiendo .contenedor { visibility: hidden; }
+  .perfiles h1 { margin: 0; font-size: clamp(1.6rem, 6vw, 2.6rem); font-weight: 600; text-align: center; }
+  .perfiles-lista { display: flex; gap: clamp(20px, 6vw, 44px); flex-wrap: wrap; justify-content: center; }
+  .perfil {
+    all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 12px;
+    color: var(--suave); font-size: 1.1rem; border-radius: 16px; padding: 6px;
+  }
+  .perfil .avatar {
+    width: clamp(110px, 30vw, 150px); aspect-ratio: 1; border-radius: 18px;
+    display: grid; place-items: center; font-size: clamp(2.8rem, 9vw, 3.8rem); font-weight: 700; color: #fff;
+    background: var(--perfil); border: 3px solid transparent; transition: transform 0.15s, border-color 0.15s;
+  }
+  .perfil:hover, .perfil:focus-visible { color: var(--texto); }
+  .perfil:hover .avatar, .perfil:focus-visible .avatar { border-color: var(--texto); transform: scale(1.05); }
+  .perfil-boton {
+    position: absolute; top: 0; right: 0; cursor: pointer; border: 0; padding: 0;
+    width: 44px; height: 44px; border-radius: 12px; background: var(--perfil); color: #fff;
+    font: inherit; font-size: 1.2rem; font-weight: 700;
+  }
+  .perfil-boton:hover { outline: 2px solid var(--texto); outline-offset: 2px; }
+  .saludo { font-size: clamp(1.6rem, 4vw, 2.2rem); font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+  .fecha { color: var(--suave); margin: 4px 0 0; font-size: 1.05rem; }
+  .frase { margin: 6px 0 0; font-size: 1.1rem; font-style: italic; color: #c9d1d9; max-width: 60ch; }
+  .resumen-hoy { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .resumen-hoy a {
+    display: flex; gap: 10px; align-items: baseline; color: var(--texto); text-decoration: none;
+    font-size: 0.95rem; padding: 2px 0;
+  }
+  .resumen-hoy a:hover span { text-decoration: underline; }
+  .resumen-hoy i { width: 8px; height: 8px; border-radius: 50%; background: var(--color); flex-shrink: 0; transform: translateY(-1px); }
+  .resumen-hoy b { font-weight: 600; }
+
+  .rejilla {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-auto-flow: dense;
+    align-items: start;
+  }
+  @media (max-width: 380px) { .rejilla { grid-template-columns: 1fr; } }
+
+  .tarjeta {
+    background: var(--tarjeta);
+    border: 1px solid var(--borde);
+    border-radius: var(--radio);
+    padding: 20px;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  .tarjeta::before {
+    content: "";
+    position: absolute; inset: 0 0 auto 0; height: 3px;
+    background: var(--color);
+  }
+  .cabecera { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .icono {
+    width: 34px; height: 34px; border-radius: 10px;
+    display: grid; place-items: center;
+    background: color-mix(in srgb, var(--color) 18%, transparent);
+    color: var(--color);
+    flex-shrink: 0;
+  }
+  .icono svg { width: 18px; height: 18px; }
+  .tarjeta h2 { font-size: 1.05rem; margin: 0; font-weight: 600; }
+  .vacio {
+    flex: 1;
+    display: grid; place-items: center; text-align: center;
+    color: var(--suave); font-size: 0.95rem;
+    border: 1px dashed var(--borde); border-radius: 12px;
+    padding: 16px;
+  }
+
+  .vacio { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+  .vacio p { margin: 0; }
+
+  .boton {
+    background: color-mix(in srgb, var(--color) 16%, transparent);
+    color: var(--color);
+    border: 1px solid color-mix(in srgb, var(--color) 40%, transparent);
+    border-radius: 10px;
+    padding: 6px 14px; min-height: 36px;
+    font: inherit; font-size: 0.9rem; font-weight: 500;
+    cursor: pointer;
+  }
+  .boton:hover { background: color-mix(in srgb, var(--color) 26%, transparent); }
+  .cabecera .boton { margin-left: auto; }
+
+  .ayuda { text-align: left; font-size: 0.88rem; }
+  .ayuda summary { cursor: pointer; color: var(--color); text-align: center; }
+  .ayuda ol { margin: 8px 0 0; padding-left: 20px; color: var(--texto); }
+  .ayuda li { margin-bottom: 4px; }
+
+  .aviso { margin: 0 0 10px; font-size: 0.88rem; color: var(--vence); }
+  .aviso:empty { display: none; }
+
+  /* Agenda */
+  .semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 14px; }
+  .dia {
+    background: #0f141b; border: 1px solid var(--borde); border-radius: 10px;
+    padding: 6px 0 5px; color: var(--suave); font: inherit; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+  }
+  .dia .ini { font-size: 0.75rem; text-transform: uppercase; }
+  .dia .num { font-size: 1rem; font-weight: 600; color: var(--texto); }
+  .dia .puntos { display: flex; gap: 3px; height: 6px; align-items: center; }
+  .dia .punto { width: 5px; height: 5px; border-radius: 50%; background: var(--color); }
+  .dia.hoy .ini { color: var(--color); font-weight: 600; }
+  .dia.activo { border-color: var(--color); background: color-mix(in srgb, var(--color) 14%, transparent); }
+  .titulo-dia { font-size: 0.95rem; font-weight: 600; margin: 0 0 8px; }
+  .lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .evento {
+    display: grid; grid-template-columns: 78px 1fr; gap: 10px;
+    padding: 9px 12px; background: #0f141b; border-radius: 10px;
+    border-left: 3px solid var(--color);
+  }
+  .evento .hora { color: var(--suave); font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+  .evento .titulo { font-weight: 500; overflow-wrap: anywhere; }
+  .evento .lugar { color: var(--suave); font-size: 0.85rem; overflow-wrap: anywhere; }
+  .evento.pasado { opacity: 0.5; }
+  .libre { color: var(--suave); font-size: 0.95rem; padding: 12px 0; text-align: center; }
+  .pie-tarjeta { color: var(--suave); font-size: 0.8rem; margin-top: auto; padding-top: 12px; }
+
+  /* Botones y formularios comunes */
+  .boton.principal { background: var(--color); color: #0d1117; border-color: var(--color); }
+  .boton.secundario { --color: var(--suave); }
+  .boton.peligro { --color: #f85149; }
+  .dialogo {
+    background: var(--tarjeta); color: var(--texto);
+    border: 1px solid var(--borde); border-radius: var(--radio);
+    padding: 20px; width: min(440px, calc(100vw - 32px));
+  }
+  .dialogo::backdrop { background: rgba(1, 4, 9, 0.7); }
+  .dialogo h3 { margin: 0 0 14px; font-size: 1.1rem; }
+  .campo { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--suave); margin-bottom: 12px; min-width: 0; }
+  .campo input, .campo select {
+    background: #0f141b; color: var(--texto);
+    border: 1px solid var(--borde); border-radius: 10px;
+    padding: 10px 12px; font: inherit; font-size: 16px; width: 100%;
+  }
+  .campo input:focus, .campo select:focus { outline: 2px solid var(--color); outline-offset: 1px; }
+  .fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 420px) { .fila { grid-template-columns: 1fr; gap: 0; } }
+  .acciones { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+  .error { color: #f85149; font-size: 0.88rem; margin: 0 0 8px; }
+  .error:empty { display: none; }
+  .campo[hidden], .boton[hidden] { display: none; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 150%);
+    background: #1f2630; border: 1px solid var(--borde); border-radius: 12px;
+    padding: 10px 10px 10px 16px; display: flex; gap: 12px; align-items: center;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); transition: transform 0.25s;
+    width: max-content; max-width: min(520px, calc(100vw - 32px)); z-index: 10; font-size: 0.92rem;
+  }
+  .toast.visible { transform: translate(-50%, 0); }
+  .toast .boton { --color: var(--agenda); padding: 4px 10px; min-height: 30px; }
+
+  /* Lo que vence */
+  .resumen { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .chip { background: #0f141b; border: 1px solid var(--borde); border-radius: 999px; padding: 3px 10px; font-size: 0.8rem; color: var(--suave); }
+  .chip b { color: var(--texto); font-weight: 600; }
+  .chip.alerta { border-color: color-mix(in srgb, #f85149 50%, transparent); color: #f85149; }
+  .chip.alerta b { color: #f85149; }
+  .venc {
+    --estado: var(--suave);
+    display: grid; grid-template-columns: 44px 1fr auto 40px; gap: 10px; align-items: center;
+    background: #0f141b; border-radius: 10px; padding: 8px 8px 8px 10px;
+    border-left: 3px solid var(--estado);
+  }
+  .venc.vencido { --estado: #f85149; }
+  .venc.hoy { --estado: var(--vence); }
+  .venc.pronto { --estado: #d29922; }
+  .venc-fecha { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+  .venc-fecha .d { font-size: 1.15rem; font-weight: 700; }
+  .venc-fecha .m { font-size: 0.72rem; color: var(--suave); text-transform: uppercase; }
+  .venc-info { all: unset; cursor: pointer; display: flex; flex-direction: column; min-width: 0; }
+  .venc-info:focus-visible { outline: 2px solid var(--color); border-radius: 6px; }
+  .venc-info .titulo { font-weight: 500; overflow-wrap: anywhere; }
+  .venc-info .sub { font-size: 0.8rem; color: var(--suave); }
+  .venc.vencido .sub, .venc.hoy .sub, .venc.pronto .sub { color: var(--estado); }
+  .venc-importe { font-variant-numeric: tabular-nums; font-size: 0.92rem; white-space: nowrap; }
+  .hecho {
+    width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+    background: transparent; border: 1.5px solid var(--borde); color: var(--suave);
+    display: grid; place-items: center;
+  }
+  .hecho:hover { border-color: var(--dinero); color: var(--dinero); background: color-mix(in srgb, var(--dinero) 12%, transparent); }
+  .hecho svg { width: 16px; height: 16px; }
+  .ver-mas { all: unset; cursor: pointer; color: var(--color); font-size: 0.88rem; text-align: center; padding: 8px 0 0; }
+
+  /* Dinero del mes */
+  @media (min-width: 720px) { .ancha { grid-column: span 2; } }
+  .dinero-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 24px; flex: 1; }
+  .mes-nav { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+  .mes-nav span { font-size: 0.9rem; min-width: 9.5em; text-align: center; }
+  .flecha {
+    width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
+    background: transparent; border: 1px solid var(--borde); color: var(--texto); font: inherit; font-size: 1rem;
+  }
+  .flecha:hover { border-color: var(--color); }
+  .cifras { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+  .cifras .queda { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .cifra { background: #0f141b; border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .cifra .et { font-size: 0.78rem; color: var(--suave); }
+  .cifra .val { font-size: 1.2rem; font-weight: 700; white-space: nowrap; }
+  .cifra.queda .et { font-size: 0.9rem; }
+  .cifra.queda .val { font-size: 1.7rem; }
+  .cifra.negativo .val { color: #f85149; }
+  .subtitulo { font-size: 0.85rem; color: var(--suave); margin: 14px 0 8px; font-weight: 600; }
+  .cats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+  .cat { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 0.88rem; }
+  .cat .pct { color: var(--suave); margin-left: 6px; font-size: 0.8rem; }
+  .cat .barra { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: #0f141b; }
+  .cat .barra span { display: block; height: 100%; border-radius: 4px; background: var(--color); min-width: 4px; }
+
+  /* Hucha */
+  .huchas-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .hucha-tab {
+    all: unset; cursor: pointer; white-space: nowrap; font-size: 0.88rem;
+    padding: 6px 12px; border-radius: 999px; border: 1px solid var(--borde); background: #0f141b;
+  }
+  .hucha-tab span { color: var(--suave); margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .hucha-tab.activa { border-color: var(--color); background: color-mix(in srgb, var(--color) 16%, transparent); }
+  .hucha-tab.nueva { color: var(--color); border-style: dashed; }
+  .hucha-tab:focus-visible { outline: 2px solid var(--color); }
+  .total-todas { margin: 0 0 8px; font-size: 0.88rem; color: var(--suave); }
+  .total-todas b { color: var(--texto); }
+  .hucha-titulo { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 4px 0 10px; font-weight: 600; flex-wrap: wrap; }
+  .hucha-titulo .etiqueta { font-weight: 400; color: var(--suave); border: 1px solid var(--borde); border-radius: 6px; padding: 0 6px; font-size: 0.72rem; }
+  .hucha-total { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; background: #0f141b; border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; }
+  .hucha-total .et { color: var(--suave); font-size: 0.9rem; }
+  .hucha-total .val { font-size: 1.9rem; font-weight: 700; }
+  .balance { list-style: none; margin: 0; padding: 0; font-size: 0.9rem; }
+  .balance li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--borde); }
+  .balance li:last-child { border-bottom: 0; font-weight: 600; }
+  .balance .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .balance .pos { color: #3fb950; }
+  .balance .neg { color: #f85149; }
+
+  /* Hábitos */
+  .progreso { margin-bottom: 12px; }
+  .progreso .texto { font-size: 0.9rem; margin-bottom: 6px; }
+  .progreso .texto b { font-size: 1.15rem; }
+  .progreso .pista { height: 8px; border-radius: 4px; background: #0f141b; overflow: hidden; }
+  .progreso .pista span { display: block; height: 100%; border-radius: 4px; background: var(--color); transition: width 0.3s; }
+  .habito { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; background: #0f141b; border-radius: 10px; padding: 8px 10px; }
+  .marca {
+    width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
+    border: 2px solid var(--borde); background: transparent; color: transparent;
+    display: grid; place-items: center; transition: background 0.15s, border-color 0.15s;
+  }
+  .marca:hover { border-color: var(--color); }
+  .marca svg { width: 20px; height: 20px; }
+  .marca.hecho-hoy { background: var(--color); border-color: var(--color); color: #0d1117; }
+  .habito .cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .habito .racha { font-size: 0.78rem; color: var(--suave); white-space: nowrap; }
+  .habito .racha.activa { color: var(--color); }
+  .objetivo-semana { font-size: 0.8rem; color: var(--suave); margin-top: 2px; }
+  .objetivo-semana b { color: var(--texto); }
+  .objetivo-semana.cumplido { color: var(--color); }
+  .objetivo-semana.cumplido b { color: var(--color); }
+  .semanita { display: flex; gap: 4px; margin-top: 5px; }
+  .punto-dia {
+    width: 26px; height: 22px; border-radius: 6px; cursor: pointer; padding: 0;
+    border: 1px solid var(--borde); background: transparent; color: var(--suave);
+    font: inherit; font-size: 0.68rem; line-height: 1;
+  }
+  .punto-dia.si { background: color-mix(in srgb, var(--color) 75%, transparent); border-color: transparent; color: #0d1117; font-weight: 600; }
+  .punto-dia.hoy { outline: 1px solid var(--texto); outline-offset: 1px; }
+  .mapa { display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; gap: 3px; }
+  .mapa-envoltura { display: grid; grid-template-columns: auto 1fr; gap: 6px; }
+  .mapa-dias { display: grid; grid-template-rows: repeat(7, 1fr); gap: 3px; font-size: 0.62rem; color: #898781; }
+  .mapa-dias span { display: flex; align-items: center; }
+  .celda { aspect-ratio: 1; border-radius: 3px; background: #0f141b; min-width: 0; }
+  .celda.futuro { background: transparent; }
+  .mapa-leyenda { display: flex; align-items: center; gap: 3px; justify-content: flex-end; font-size: 0.72rem; color: #898781; margin-top: 6px; }
+  .mapa-leyenda .celda { width: 10px; }
+
+  /* Salud */
+  .salud-hoy { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 4px; }
+  @media (max-width: 520px) { .salud-hoy { grid-template-columns: 1fr 1fr; } }
+  .salud-hoy .val { font-size: 1.05rem; }
+  .salud-hoy .nota { font-size: 0.75rem; color: var(--suave); font-weight: 400; }
+  .salud-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 24px; }
+  .segmento.escala { grid-template-columns: repeat(5, 1fr); }
+  .ayuda-escala { font-size: 0.75rem; color: var(--suave); margin: -8px 0 12px; display: flex; justify-content: space-between; }
+
+  /* Suscripciones */
+  .venc.sin-check { grid-template-columns: 44px 1fr auto; padding-right: 12px; }
+  .plegable:not(.abierto) li.extra { display: none; }
+  .boton-plegar { display: block; width: 100%; padding: 10px 0 2px; }
+  .desplegable { margin-top: 8px; }
+  .desplegable summary { cursor: pointer; color: var(--color); font-size: 0.88rem; text-align: center; padding: 6px 0; list-style: none; }
+  .desplegable summary::-webkit-details-marker { display: none; }
+  .desplegable summary::after { content: " ▾"; }
+  .desplegable[open] summary::after { content: " ▴"; }
+  .venc.pronto-subs { --estado: var(--subs); }
+  .venc.pronto-subs .sub { color: var(--subs); }
+  .grafico { position: relative; }
+  .grafico svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .grafico .zona { cursor: pointer; }
+  .grafico .zona:hover .fondo, .grafico .zona.activa .fondo { fill: rgba(255, 255, 255, 0.04); }
+  .leyenda { display: flex; gap: 14px; font-size: 0.8rem; color: var(--suave); margin-bottom: 6px; }
+  .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: #1f2630; border: 1px solid var(--borde);
+    border-radius: 8px; padding: 6px 10px; font-size: 0.8rem; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); transform: translate(-50%, -100%); z-index: 2;
+  }
+  .tooltip[hidden] { display: none; }
+  .tooltip b { display: block; margin-bottom: 2px; }
+  .tooltip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+  .mov { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--borde); cursor: pointer; }
+  .mov:last-child { border-bottom: 0; }
+  .mov:hover { background: rgba(255, 255, 255, 0.03); }
+  .mov .titulo { font-size: 0.92rem; overflow-wrap: anywhere; }
+  .mov .sub { font-size: 0.78rem; color: var(--suave); }
+  .mov .imp { font-variant-numeric: tabular-nums; font-size: 0.92rem; white-space: nowrap; }
+  .mov .imp.ingreso { color: #3fb950; }
+  .mov.previsto .titulo, .mov.previsto .imp { opacity: 0.6; }
+  .mov .etiqueta { border: 1px solid var(--borde); border-radius: 6px; padding: 0 5px; font-size: 0.72rem; }
+  .segmento { display: grid; grid-template-columns: 1fr 1fr; background: #0f141b; border: 1px solid var(--borde); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+  .segmento label { position: relative; }
+  .segmento input { position: absolute; opacity: 0; inset: 0; }
+  .segmento span { display: block; text-align: center; padding: 8px; border-radius: 8px; cursor: pointer; color: var(--suave); }
+  .segmento input:checked + span { background: var(--color); color: #0d1117; font-weight: 600; }
+  .segmento input:focus-visible + span { outline: 2px solid var(--color); }
+
+  footer { color: var(--suave); font-size: 0.85rem; text-align: center; margin-top: 32px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  footer .boton { --color: var(--agenda); }
+  .copia-bloque { background: #0f141b; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .copia-bloque h4 { margin: 0 0 4px; font-size: 0.98rem; }
+  .copia-bloque p { margin: 0 0 10px; font-size: 0.88rem; color: var(--suave); }
+  .copia-bloque ul { margin: 0 0 10px; padding-left: 18px; font-size: 0.88rem; }
+  .copia-atencion { color: var(--vence) !important; }
+</style>
+</head>
+<body class="eligiendo">
+<div class="perfiles" id="perfiles" role="dialog" aria-label="Elegir perfil">
+  <h1>¿Quién eres?</h1>
+  <div class="perfiles-lista">
+    <button class="perfil" data-perfil="xavi" style="--perfil:#3987e5"><span class="avatar">X</span>Xavi</button>
+    <button class="perfil" data-perfil="elena" style="--perfil:#d55181"><span class="avatar">E</span>Elena</button>
+  </div>
+</div>
+<div class="contenedor">
+  <div class="banner" id="aviso-guardado" role="alert" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>
+    <div>
+      <b>Aquí no se guarda nada</b>
+      Lo que apuntes en esta ventana se borrará al cerrarla o recargarla. Para usar tu panel, abre la carpeta «Panel de vida» y haz doble clic en <b style="display:inline">panel.html</b>.
+    </div>
+  </div>
+  <header>
+    <button class="perfil-boton" id="perfil-boton" title="Cambiar de perfil" aria-label="Cambiar de perfil"></button>
+    <h1 class="saludo" id="saludo">Hola</h1>
+    <p class="frase" id="frase"></p>
+    <p class="fecha" id="fecha"></p>
+    <ul class="resumen-hoy" id="resumen-hoy" aria-label="Lo que te espera hoy"></ul>
+  </header>
+
+  <main class="rejilla">
+    <section class="tarjeta" style="--color: var(--agenda)" id="agenda">
+      <div class="cabecera">
+        <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div>
+        <h2>Agenda</h2>
+        <button class="boton" id="agenda-importar" hidden>Actualizar</button>
+      </div>
+      <p class="aviso" id="agenda-aviso" role="status"></p>
+      <div id="agenda-cuerpo" style="display:flex; flex-direction:column; flex:1"></div>
+      <input type="file" id="agenda-archivo" accept=".ics,.zip,text/calendar,application/zip" multiple hidden>
+    </section>
+
+    <section class="tarjeta" style="--color: var(--vence)" id="vence">
+      <div class="cabecera">
+        <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></div>
+        <h2>Lo que vence</h2>
+        <button class="boton" id="vence-anadir" hidden>Añadir</button>
+      </div>
+      <div id="vence-cuerpo" style="display:flex; flex-direction:column; flex:1"></div>
+    </section>
+
+    <section class="tarjeta ancha" style="--color: var(--dinero)" id="dinero">
+      <div class="cabecera">
+        <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 7a7 7 0 1 0 0 10M4 10h10M4 14h10"/></svg></div>
+        <h2>Dinero del mes</h2>
+        <button class="boton" id="dinero-anadir" hidden>Apuntar</button>
+      </div>
+      <div id="dinero-cuerpo" style="display:flex; flex-direction:column; flex:1"></div>
+    </section>
+
+    <section class="tarjeta ancha" style="--color: var(--hucha)" id="hucha">
+      <div class="cabecera">
+        <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a7 6 0 0 1 13-3h2v3l2 1v3l-2 1-1 3h-3l-1-2h-4l-1 2H6l-1-3a6 6 0 0 1-1-5z"/><path d="M9 7h4"/></svg></div>
+        <h2>Hucha</h2>
+        <button class="boton" id="hucha-anadir" hidden>Apuntar</button>
+      </div>
+      <div id="hucha-cuerpo" style="display:flex; flex-direction:column; flex:1"></div>
+    </section>
+
+    <section class="tarjeta" style="--color: var(--subs)" id="suscripciones">
+      <div class="cabecera">
+        <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></div>
+        <h2>Gastos fijos / domiciliaciones</h2>
+        <button class="boton" id="subs-anadir" hidden>Añadir</button>
+      </div>
+      <div id="subs-cuerpo" style="display:flex; flex-direction:column; flex:1"></div>
+    </section>
+
+    <section class="tarjeta" style="--color: var(--habitos)" id="habitos">
+      <div class="cabecera">
+        <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12l5 5L20 6"/></svg></div>
+        <h2>Hábitos</h2>
+        <button class="boton" id="habitos-anadir" hidden>Añadir</button>
+      </div>
+      <div id="habitos-cuerpo" style="display:flex; flex-direction:column; flex:1"></div>
+    </section>
+
+    <section class="tarjeta ancha" style="--color: var(--salud)" id="salud">
+      <div class="cabecera">
+        <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg></div>
+        <h2>Salud</h2>
+        <button class="boton" id="salud-anadir" hidden>Apuntar hoy</button>
+      </div>
+      <div id="salud-cuerpo" style="display:flex; flex-direction:column; flex:1"></div>
+    </section>
+  </main>
+
+  <footer>
+    <button class="boton" id="copia-abrir">Copia de seguridad</button>
+    <span id="copia-estado"></span>
+    <span>Tus datos se quedan en este dispositivo. Este panel no envía nada a ningún sitio.</span>
+  </footer>
+</div>
+
+<dialog class="dialogo" id="vence-dialogo" style="--color: var(--vence)">
+  <form id="vence-form" novalidate>
+    <h3 id="vence-form-titulo">Añadir vencimiento</h3>
+    <label class="campo">Qué es
+      <input name="nombre" maxlength="80" placeholder="Ej.: Seguro del coche" autocomplete="off">
+    </label>
+    <div class="fila">
+      <label class="campo">Fecha<input type="date" name="fecha"></label>
+      <label class="campo">Importe (opcional)<input name="importe" inputmode="decimal" placeholder="0,00 €" autocomplete="off"></label>
+    </div>
+    <div class="fila">
+      <label class="campo">Tipo
+        <select name="tipo">
+          <option value="Pago">Pago</option>
+          <option value="Trámite">Trámite</option>
+          <option value="Renovación">Renovación</option>
+          <option value="Otro">Otro</option>
+        </select>
+      </label>
+      <label class="campo">Se repite
+        <select name="repite">
+          <option value="no">No</option>
+          <option value="mensual">Cada mes</option>
+          <option value="trimestral">Cada 3 meses</option>
+          <option value="anual">Cada año</option>
+        </select>
+      </label>
+    </div>
+    <p class="error" id="vence-error" role="alert"></p>
+    <div class="acciones">
+      <button type="button" class="boton peligro" id="vence-borrar" hidden>Borrar</button>
+      <span style="flex:1"></span>
+      <button type="button" class="boton secundario" id="vence-cancelar">Cancelar</button>
+      <button type="submit" class="boton principal">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialogo" id="dinero-dialogo" style="--color: var(--dinero)">
+  <form id="dinero-form" novalidate>
+    <h3 id="dinero-form-titulo">Apuntar movimiento</h3>
+    <div class="segmento" role="radiogroup" aria-label="Tipo">
+      <label><input type="radio" name="tipo" value="gasto" checked><span>Gasto</span></label>
+      <label><input type="radio" name="tipo" value="ingreso"><span>Ingreso</span></label>
+    </div>
+    <div class="fila">
+      <label class="campo">Importe<input name="importe" inputmode="decimal" placeholder="0,00 €" autocomplete="off"></label>
+      <label class="campo">Fecha<input type="date" name="fecha"></label>
+    </div>
+    <label class="campo">Categoría<select name="cat"></select></label>
+    <label class="campo">Concepto (opcional)<input name="concepto" maxlength="80" placeholder="Ej.: Compra en el súper" autocomplete="off"></label>
+    <p class="error" id="dinero-error" role="alert"></p>
+    <div class="acciones">
+      <button type="button" class="boton peligro" id="dinero-borrar" hidden>Borrar</button>
+      <span style="flex:1"></span>
+      <button type="button" class="boton secundario" id="dinero-cancelar">Cancelar</button>
+      <button type="submit" class="boton principal">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialogo" id="subs-dialogo" style="--color: var(--subs)">
+  <form id="subs-form" novalidate>
+    <h3 id="subs-form-titulo">Añadir gasto fijo</h3>
+    <label class="campo">Qué es<input name="nombre" maxlength="60" placeholder="Ej.: Alquiler, luz, seguro, gimnasio…" autocomplete="off"></label>
+    <div class="fila">
+      <label class="campo">Importe<input name="importe" inputmode="decimal" placeholder="0,00 €" autocomplete="off"></label>
+      <label class="campo">Se cobra
+        <select name="cada">
+          <option value="1">Cada mes</option>
+          <option value="3">Cada 3 meses</option>
+          <option value="6">Cada 6 meses</option>
+          <option value="12">Cada año</option>
+        </select>
+      </label>
+    </div>
+    <label class="campo">Próximo cobro<input type="date" name="fecha"></label>
+    <p class="error" id="subs-error" role="alert"></p>
+    <div class="acciones">
+      <button type="button" class="boton peligro" id="subs-borrar" hidden>Borrar</button>
+      <span style="flex:1"></span>
+      <button type="button" class="boton secundario" id="subs-cancelar">Cancelar</button>
+      <button type="submit" class="boton principal">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialogo" id="habitos-dialogo" style="--color: var(--habitos)">
+  <form id="habitos-form" novalidate>
+    <h3 id="habitos-form-titulo">Añadir hábito</h3>
+    <label class="campo">Qué hábito<input name="nombre" maxlength="40" placeholder="Ej.: Leer 20 minutos, beber 2 litros de agua…" autocomplete="off"></label>
+    <label class="campo">Objetivo
+      <select name="objetivo">
+        <option value="7">Cada día</option>
+        <option value="6">6 veces por semana</option>
+        <option value="5">5 veces por semana</option>
+        <option value="4">4 veces por semana</option>
+        <option value="3">3 veces por semana</option>
+        <option value="2">2 veces por semana</option>
+        <option value="1">1 vez por semana</option>
+      </select>
+    </label>
+    <p class="error" id="habitos-error" role="alert"></p>
+    <div class="acciones">
+      <button type="button" class="boton peligro" id="habitos-borrar" hidden>Borrar</button>
+      <span style="flex:1"></span>
+      <button type="button" class="boton secundario" id="habitos-cancelar">Cancelar</button>
+      <button type="submit" class="boton principal">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialogo" id="salud-dialogo" style="--color: var(--salud)">
+  <form id="salud-form" novalidate>
+    <h3 id="salud-form-titulo">Apuntar el día</h3>
+    <label class="campo">Día<input type="date" name="fecha"></label>
+    <label class="campo">Horas dormidas<input name="sueno" inputmode="decimal" placeholder="Ej.: 7,5 o 7:30" autocomplete="off"></label>
+    <div class="fila">
+      <label class="campo">Ejercicio (minutos)<input name="min" inputmode="numeric" placeholder="Ej.: 30" autocomplete="off"></label>
+      <label class="campo">Pasos<input name="pasos" inputmode="numeric" placeholder="Ej.: 8000" autocomplete="off"></label>
+    </div>
+    <div class="campo" style="margin-bottom:12px">Ánimo</div>
+    <div class="segmento escala" role="radiogroup" aria-label="Ánimo del 1 al 5" style="margin-top:-8px">
+      <label><input type="radio" name="animo" value="1"><span>1</span></label>
+      <label><input type="radio" name="animo" value="2"><span>2</span></label>
+      <label><input type="radio" name="animo" value="3"><span>3</span></label>
+      <label><input type="radio" name="animo" value="4"><span>4</span></label>
+      <label><input type="radio" name="animo" value="5"><span>5</span></label>
+    </div>
+    <div class="ayuda-escala"><span>1 = muy bajo</span><span>5 = muy alto</span></div>
+    <div class="campo" style="margin-bottom:12px">Energía</div>
+    <div class="segmento escala" role="radiogroup" aria-label="Energía del 1 al 5" style="margin-top:-8px">
+      <label><input type="radio" name="energia" value="1"><span>1</span></label>
+      <label><input type="radio" name="energia" value="2"><span>2</span></label>
+      <label><input type="radio" name="energia" value="3"><span>3</span></label>
+      <label><input type="radio" name="energia" value="4"><span>4</span></label>
+      <label><input type="radio" name="energia" value="5"><span>5</span></label>
+    </div>
+    <div class="ayuda-escala"><span>Toca otra vez para quitarlo</span><span></span></div>
+    <p class="error" id="salud-error" role="alert"></p>
+    <div class="acciones">
+      <button type="button" class="boton peligro" id="salud-borrar" hidden>Borrar día</button>
+      <span style="flex:1"></span>
+      <button type="button" class="boton secundario" id="salud-cancelar">Cancelar</button>
+      <button type="submit" class="boton principal">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialogo" id="copia-dialogo" style="--color: var(--agenda)">
+  <h3>Copia de seguridad</h3>
+  <div class="copia-bloque">
+    <h4>Guardar una copia</h4>
+    <p id="copia-ultima">Descarga un archivo con todos tus datos del panel. Guárdalo donde quieras (tu ordenador, un pendrive, tu nube) o pásalo al móvil.</p>
+    <button class="boton principal" id="copia-guardar">Guardar copia</button>
+  </div>
+  <div class="copia-bloque">
+    <h4>Cargar una copia</h4>
+    <p>Recupera tus datos desde un archivo de copia, por ejemplo para tener en el móvil lo mismo que en el ordenador.</p>
+    <div id="copia-resumen"></div>
+    <button class="boton" id="copia-elegir">Elegir archivo de copia</button>
+    <input type="file" id="copia-archivo" accept=".json,application/json" hidden>
+  </div>
+  <p class="error" id="copia-error" role="alert"></p>
+  <div class="acciones"><span style="flex:1"></span><button type="button" class="boton secundario" id="copia-cerrar">Cerrar</button></div>
+</dialog>
+
+<dialog class="dialogo" id="hucha-dialogo" style="--color: var(--hucha)">
+  <form id="hucha-form" novalidate>
+    <h3 id="hucha-form-titulo">Apuntar en la hucha</h3>
+    <div class="segmento" role="radiogroup" aria-label="Tipo" style="grid-template-columns: repeat(3, 1fr)">
+      <label><input type="radio" name="tipo" value="meto" checked><span>Meto</span></label>
+      <label><input type="radio" name="tipo" value="saco"><span>Saco</span></label>
+      <label><input type="radio" name="tipo" value="inicial"><span>Ya tenía</span></label>
+    </div>
+    <p class="ayuda-escala" id="hucha-ayuda" style="margin-top:-6px"></p>
+    <div class="fila">
+      <label class="campo">Importe<input name="importe" inputmode="decimal" placeholder="0,00 €" autocomplete="off"></label>
+      <label class="campo">Fecha<input type="date" name="fecha"></label>
+    </div>
+    <label class="campo">Concepto (opcional)<input name="concepto" maxlength="60" placeholder="Ej.: Ahorro de noviembre, paga extra…" autocomplete="off"></label>
+    <label class="campo" id="hucha-traspaso-fila"><span id="hucha-traspaso-texto">¿Sale de otra hucha?</span>
+      <select name="traspaso"></select>
+    </label>
+    <p class="error" id="hucha-error" role="alert"></p>
+    <div class="acciones">
+      <button type="button" class="boton peligro" id="hucha-borrar" hidden>Borrar</button>
+      <span style="flex:1"></span>
+      <button type="button" class="boton secundario" id="hucha-cancelar">Cancelar</button>
+      <button type="submit" class="boton principal">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialogo" id="huchas-dialogo" style="--color: var(--hucha)">
+  <form id="huchas-form" novalidate>
+    <h3 id="huchas-titulo">Nueva hucha</h3>
+    <label class="campo">Nombre<input name="nombre" maxlength="30" placeholder="Ej.: Viaje, Coche, Imprevistos…" autocomplete="off"></label>
+    <div class="fila">
+      <label class="campo">Meta (opcional)<input name="meta" inputmode="decimal" placeholder="Ej.: 3.000 €" autocomplete="off"></label>
+      <label class="campo">Para cuándo (opcional)<input type="date" name="metaFecha"></label>
+    </div>
+    <label class="campo" style="flex-direction:row; align-items:flex-start; gap:10px; color:var(--texto); font-size:0.9rem">
+      <input type="checkbox" name="auto" style="width:20px; height:20px; margin-top:2px; flex-shrink:0">
+      <span>Recibe sola los ingresos y gastos de «Dinero del mes» (también los gastos fijos).<br><span style="color:var(--suave); font-size:0.8rem">Márcalo solo en una hucha, o se contarán varias veces.</span></span>
+    </label>
+    <p class="error" id="huchas-error" role="alert"></p>
+    <div class="acciones">
+      <button type="button" class="boton peligro" id="huchas-borrar" hidden>Borrar hucha</button>
+      <span style="flex:1"></span>
+      <button type="button" class="boton secundario" id="huchas-cancelar">Cancelar</button>
+      <button type="submit" class="boton principal">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialogo" id="ajuste-dialogo" style="--color: var(--hucha)">
+  <form id="ajuste-form" novalidate>
+    <h3 id="ajuste-titulo">Ajustar total</h3>
+    <p id="ajuste-texto" style="font-size:0.9rem; color:var(--suave); margin:0 0 14px"></p>
+    <label class="campo" id="ajuste-campo">¿Cuánto tienes ahorrado de verdad hoy?<input name="importe" inputmode="decimal" placeholder="0,00 €" autocomplete="off"></label>
+    <p class="error" id="ajuste-error" role="alert"></p>
+    <div class="acciones">
+      <button type="button" class="boton peligro" id="ajuste-borrar" hidden>Borrar ajuste</button>
+      <span style="flex:1"></span>
+      <button type="button" class="boton secundario" id="ajuste-cancelar">Cancelar</button>
+      <button type="submit" class="boton principal" id="ajuste-confirmar">Ajustar</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-texto"></span><button class="boton" id="toast-deshacer" hidden>Deshacer</button></div>
+
+<!-- Agenda que trae Claude de Google Calendar (si existe el archivo) -->
+<script src="agenda.js"></script>
+<script>
+  const ahora = new Date();
+  const hora = ahora.getHours();
+  const saludo = hora < 6 ? "Buenas noches" : hora < 14 ? "Buenos días" : hora < 21 ? "Buenas tardes" : "Buenas noches";
+  document.getElementById("saludo").textContent = saludo;
+
+  // Una frase corta para cada día (cambia cada día y se repite cada pocos meses).
+  const FRASES = [
+    "Hoy no hace falta hacerlo todo; basta con hacer bien lo siguiente.",
+    "Los días tranquilos también construyen la vida que quieres.",
+    "Un paso pequeño hoy pesa más que un gran plan para mañana.",
+    "Lo que repites cada día acaba siendo quien eres.",
+    "Cuida tu energía: es lo único que no se recarga con dinero.",
+    "No compares tu capítulo uno con el capítulo veinte de nadie.",
+    "Empieza por lo que te da miedo; el resto del día será más ligero.",
+    "Descansar también es avanzar.",
+    "Hoy es un buen día para terminar algo que empezaste.",
+    "La constancia gana a la motivación, sobre todo los lunes.",
+    "Haz espacio para lo importante antes de que lo urgente lo ocupe todo.",
+    "Que el día de hoy tenga al menos un momento solo para ti.",
+    "No necesitas tenerlo todo claro para dar el primer paso.",
+    "Ser amable contigo también cuenta como progreso.",
+    "Lo que hoy parece poco, en un año será mucho.",
+    "Elige una cosa que mejore tu día y hazla primero.",
+    "El orden fuera ayuda a tener calma dentro.",
+    "Cada euro que ahorras es tiempo que te regalas en el futuro.",
+    "Hoy puedes elegir de nuevo.",
+    "Mira lo que ya has conseguido antes de mirar lo que falta.",
+    "Menos prisa, más intención.",
+    "Un buen día empieza con una buena primera hora.",
+    "Tu cuerpo te acompaña toda la vida: muévelo, descánsalo, quiérelo.",
+    "Lo perfecto puede esperar; lo hecho ya está ayudando.",
+    "Una conversación sincera puede cambiar todo un día.",
+    "Hay días para correr y días para caminar; los dos llevan lejos.",
+    "Lo que no se apunta, se olvida; lo que se apunta, se cuida.",
+    "Agradece tres cosas antes de que acabe el día.",
+    "Termina el día un poco mejor de como lo empezaste.",
+    "La disciplina es acordarte de lo que quieres de verdad.",
+    "No todo lo que pesa es tuyo: suelta lo que no te toca.",
+    "Pequeñas decisiones, grandes cambios.",
+    "Hoy toca confiar un poco más en ti.",
+    "Respirar hondo también es una forma de empezar.",
+    "Que tus prioridades se noten en tu agenda.",
+    "Si hoy cuesta, hazlo en versión pequeña, pero hazlo.",
+    "La calma también es productiva.",
+    "Lo que cuidas a diario, florece.",
+    "Celebrar lo pequeño hace los días más grandes.",
+    "Hoy es otra oportunidad para ser tu mejor aliado."
+  ];
+  const diaDelAno = Math.floor((ahora - new Date(ahora.getFullYear(), 0, 1)) / 864e5);
+  document.getElementById("frase").textContent = FRASES[diaDelAno % FRASES.length];
+
+  const fecha = new Intl.DateTimeFormat("es-ES", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric"
+  }).format(ahora);
+  document.getElementById("fecha").textContent = fecha.charAt(0).toUpperCase() + fecha.slice(1);
+
+  /* ---------- Utilidades comunes ---------- */
+  const DIA_MS = 864e5;
+  const mayus = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const inicioDia = (d, mas = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + mas);
+  const fmtHora = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" });
+  const fmtDiaLargo = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long" });
+  const fmtFechaHora = new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+  // Perfiles: Xavi usa los datos de siempre («panel.vence»…); Elena los suyos («panel.elena.vence»…).
+  const PERFILES = {
+    xavi: { nombre: "Xavi", color: "#3987e5" },
+    elena: { nombre: "Elena", color: "#d55181" }
+  };
+  const CLAVES_GLOBALES = ["panel.prueba-guardado", "panel.ultimaCopia"];
+  let perfilActual = "xavi";
+  const claveReal = (clave, perfil = perfilActual) =>
+    perfil === "xavi" || CLAVES_GLOBALES.includes(clave) ? clave : clave.replace(/^panel\./, `panel.${perfil}.`);
+  // La agenda que trae Claude (agenda.js) es la de Xavi: solo se ve en su perfil.
+  const agendaClaude = (perfil = perfilActual) => perfil === "xavi" ? window.AGENDA_CLAUDE : null;
+
+  // Guarda los datos en este navegador (nunca salen del dispositivo).
+  const almacen = (() => {
+    const memoria = {};
+    const leerReal = real => {
+      if (real in memoria) return memoria[real];
+      try { const v = localStorage.getItem(real); return v ? JSON.parse(v) : null; } catch { return null; }
+    };
+    const guardarReal = (real, valor) => {
+      memoria[real] = valor;
+      try { localStorage.setItem(real, JSON.stringify(valor)); return true; } catch { return false; }
+    };
+    return {
+      leer: clave => leerReal(claveReal(clave)),
+      guardar: (clave, valor) => guardarReal(claveReal(clave), valor),
+      leerDe: (clave, perfil) => leerReal(claveReal(clave, perfil)),
+      guardarDe: (clave, perfil, valor) => guardarReal(claveReal(clave, perfil), valor),
+      borrarDe: (clave, perfil) => { const real = claveReal(clave, perfil); memoria[real] = null; try { localStorage.removeItem(real); } catch {} }
+    };
+  })();
+
+  // Si este navegador no deja guardar, se avisa arriba bien visible.
+  try {
+    localStorage.setItem("panel.prueba-guardado", "1");
+    localStorage.removeItem("panel.prueba-guardado");
+  } catch {
+    document.getElementById("aviso-guardado").hidden = false;
+  }
+
+  /* ---------- Lectura del calendario (.ics) ---------- */
+  // Convierte una hora "de pared" en una zona horaria concreta a una fecha real.
+  function horaEnZona(y, mo, d, h, mi, s, zona) {
+    const supuesto = Date.UTC(y, mo, d, h, mi, s);
+    const desfase = ms => {
+      const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+        timeZone: zona, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric",
+        hour: "numeric", minute: "numeric", second: "numeric"
+      }).formatToParts(ms).map(x => [x.type, +x.value]));
+      return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ms;
+    };
+    let ms = supuesto - desfase(supuesto);
+    return supuesto - desfase(ms);
+  }
+
+  function fechaICS(valor, params = {}) {
+    const m = valor.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);
+    if (!m) return null;
+    const [, y, mo, d, h, mi, s, z] = m.map((x, i) => (i && i < 7 && x !== undefined ? +x : x));
+    if (h === undefined) return { ms: new Date(y, mo - 1, d).getTime(), dia: true };
+    if (z) return { ms: Date.UTC(y, mo - 1, d, h, mi, s), dia: false };
+    if (params.TZID) { try { return { ms: horaEnZona(y, mo - 1, d, h, mi, s, params.TZID), dia: false }; } catch {} }
+    return { ms: new Date(y, mo - 1, d, h, mi, s).getTime(), dia: false };
+  }
+
+  function duracionICS(v) {
+    const m = v.match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+    if (!m) return 0;
+    const [, signo, w, d, h, mi, s] = m;
+    return (signo === "-" ? -1 : 1) * (((+w || 0) * 7 + (+d || 0)) * DIA_MS + ((+h || 0) * 3600 + (+mi || 0) * 60 + (+s || 0)) * 1000);
+  }
+
+  function leerLinea(linea) {
+    let entreComillas = false, corte = -1;
+    for (let i = 0; i < linea.length; i++) {
+      if (linea[i] === '"') entreComillas = !entreComillas;
+      else if (linea[i] === ":" && !entreComillas) { corte = i; break; }
+    }
+    if (corte < 0) return null;
+    const partes = linea.slice(0, corte).split(";");
+    const params = {};
+    for (const p of partes.slice(1)) {
+      const i = p.indexOf("=");
+      if (i > 0) params[p.slice(0, i).toUpperCase()] = p.slice(i + 1).replace(/"/g, "");
+    }
+    return { nombre: partes[0].toUpperCase(), params, valor: linea.slice(corte + 1) };
+  }
+
+  const textoICS = v => v.replace(/\\n/gi, " · ").replace(/\\([,;\\])/g, "$1").trim();
+  const DIAS_ICS = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+
+  function reglaICS(v) {
+    const r = Object.fromEntries(v.split(";").map(p => p.split("=")));
+    const regla = { f: r.FREQ, i: +r.INTERVAL || 1 };
+    if (r.COUNT) regla.c = +r.COUNT;
+    if (r.UNTIL) { const u = fechaICS(r.UNTIL); if (u) regla.u = u.dia ? u.ms + DIA_MS - 1 : u.ms; }
+    if (r.BYDAY) regla.bd = r.BYDAY.split(",").map(x => { const m = x.match(/^([+-]?\d+)?([A-Z]{2})$/); return m ? { n: m[1] ? +m[1] : 0, d: DIAS_ICS[m[2]] } : null; }).filter(Boolean);
+    if (r.BYMONTHDAY) regla.bmd = r.BYMONTHDAY.split(",").map(Number);
+    if (r.BYMONTH) regla.bm = r.BYMONTH.split(",").map(n => +n - 1);
+    return regla;
+  }
+
+  function leerICS(texto) {
+    const lineas = texto.replace(/\r\n?/g, "\n").replace(/\n[ \t]/g, "").split("\n");
+    const eventos = [];
+    let ev = null, profundidad = 0;
+    for (const bruta of lineas) {
+      const l = bruta.trim();
+      if (l === "BEGIN:VEVENT") { ev = { ex: [] }; profundidad = 0; continue; }
+      if (!ev) continue;
+      if (l.startsWith("BEGIN:")) { profundidad++; continue; }   // p. ej. avisos (VALARM)
+      if (l.startsWith("END:") && profundidad > 0) { profundidad--; continue; }
+      if (l === "END:VEVENT") { eventos.push(ev); ev = null; continue; }
+      if (profundidad > 0) continue;
+      const p = leerLinea(l);
+      if (!p) continue;
+      switch (p.nombre) {
+        case "UID": ev.uid = p.valor; break;
+        case "SUMMARY": ev.t = textoICS(p.valor); break;
+        case "LOCATION": ev.l = textoICS(p.valor); break;
+        case "STATUS": ev.cancelado = p.valor.toUpperCase() === "CANCELLED"; break;
+        case "DTSTART": { const f = fechaICS(p.valor, p.params); if (f) { ev.s = f.ms; ev.dia = f.dia; } break; }
+        case "DTEND": { const f = fechaICS(p.valor, p.params); if (f) ev.e = f.ms; break; }
+        case "DURATION": ev.dur = duracionICS(p.valor); break;
+        case "RRULE": ev.rr = reglaICS(p.valor); break;
+        case "EXDATE": for (const v of p.valor.split(",")) { const f = fechaICS(v, p.params); if (f) ev.ex.push(f.ms); } break;
+        case "RECURRENCE-ID": { const f = fechaICS(p.valor, p.params); if (f) ev.rid = f.ms; break; }
+      }
+    }
+    // Los cambios sueltos de un evento repetido sustituyen a la repetición original.
+    const maestros = new Map(eventos.filter(e => e.rr && e.uid).map(e => [e.uid, e]));
+    for (const e of eventos) if (e.rid !== undefined && maestros.has(e.uid)) maestros.get(e.uid).ex.push(e.rid);
+
+    return eventos.filter(e => e.s !== undefined && !e.cancelado).map(e => {
+      const fin = e.e ?? (e.dur ? e.s + e.dur : e.dia ? e.s + DIA_MS : e.s);
+      const limpio = { t: e.t || "(Sin título)", s: e.s, e: Math.max(fin, e.s) };
+      if (e.l) limpio.l = e.l;
+      if (e.dia) limpio.dia = 1;
+      if (e.rr && e.rid === undefined) { limpio.rr = e.rr; if (e.ex.length) limpio.ex = e.ex; }
+      return limpio;
+    });
+  }
+
+  // Calcula en qué días cae un evento (también los que se repiten).
+  function ocurrencias(ev, desde, hasta) {
+    const resultado = [];
+    const base = new Date(ev.s);
+    const diasDuracion = Math.round((inicioDia(new Date(ev.e)) - inicioDia(base)) / DIA_MS);
+    const duracion = ev.e - ev.s;
+    const finDe = d => ev.dia ? inicioDia(d, diasDuracion).getTime() : d.getTime() + duracion;
+    const anadir = d => { const s = d.getTime(), e = finDe(d); if (s < hasta && (e > desde || (e === s && s >= desde))) resultado.push({ ev, s, e }); };
+
+    if (!ev.rr) { anadir(base); return resultado; }
+
+    const r = ev.rr, excluidas = new Set(ev.ex || []);
+    const H = base.getHours(), M = base.getMinutes(), S = base.getSeconds();
+    const Y = base.getFullYear(), Mo = base.getMonth(), D = base.getDate();
+    const fecha = (y, m, d) => new Date(y, m, d, H, M, S);
+    const diasMes = (y, m) => new Date(y, m + 1, 0).getDate();
+    const lunes = D - ((base.getDay() + 6) % 7);
+
+    function candidatos(k) {
+      const lista = [];
+      if (r.f === "DAILY") lista.push(fecha(Y, Mo, D + k * r.i));
+      else if (r.f === "WEEKLY") {
+        const dias = r.bd ? r.bd.map(b => b.d) : [base.getDay()];
+        for (const d of dias) lista.push(fecha(Y, Mo, lunes + k * 7 * r.i + ((d + 6) % 7)));
+      } else if (r.f === "MONTHLY" || r.f === "YEARLY") {
+        const meses = r.f === "MONTHLY" ? [Mo + k * r.i] : (r.bm || [Mo]).map(m => m + 12 * k * r.i);
+        for (const mesBruto of meses) {
+          const y = Y + Math.floor(mesBruto / 12), m = ((mesBruto % 12) + 12) % 12, total = diasMes(y, m);
+          if (r.bd) {
+            for (const b of r.bd) {
+              const dias = [];
+              for (let d = 1; d <= total; d++) if (new Date(y, m, d).getDay() === b.d) dias.push(d);
+              const elegidos = b.n === 0 ? dias : [dias[b.n > 0 ? b.n - 1 : dias.length + b.n]];
+              for (const d of elegidos) if (d) lista.push(fecha(y, m, d));
+            }
+          } else {
+            for (const dm of r.bmd || [D]) {
+              const d = dm < 0 ? total + dm + 1 : dm;
+              if (d >= 1 && d <= total) lista.push(fecha(y, m, d));
+            }
+          }
+        }
+      } else return null;
+      return lista.sort((a, b) => a - b);
+    }
+
+    let contador = 0;
+    for (let k = 0; k < 20000; k++) {
+      const lista = candidatos(k);
+      if (!lista) break;
+      for (const d of lista) {
+        const ms = d.getTime();
+        if (ms < ev.s) continue;
+        if ((r.u !== undefined && ms > r.u) || (r.c && contador >= r.c) || ms >= hasta) return resultado;
+        contador++;
+        if (!excluidas.has(ms)) anadir(d);
+      }
+    }
+    return resultado;
+  }
+
+  /* ---------- Abrir archivos .zip (como el que da Google) ---------- */
+  async function icsDeZip(buffer) {
+    const v = new DataView(buffer), textos = [];
+    let fin = -1;
+    for (let i = buffer.byteLength - 22; i >= 0; i--) if (v.getUint32(i, true) === 0x06054b50) { fin = i; break; }
+    if (fin < 0) throw new Error("zip");
+    let p = v.getUint32(fin + 16, true);
+    const total = v.getUint16(fin + 10, true);
+    for (let n = 0; n < total; n++) {
+      if (v.getUint32(p, true) !== 0x02014b50) break;
+      const metodo = v.getUint16(p + 10, true), tam = v.getUint32(p + 20, true);
+      const lNombre = v.getUint16(p + 28, true), lExtra = v.getUint16(p + 30, true), lComent = v.getUint16(p + 32, true);
+      const local = v.getUint32(p + 42, true);
+      const nombre = new TextDecoder().decode(new Uint8Array(buffer, p + 46, lNombre));
+      p += 46 + lNombre + lExtra + lComent;
+      if (!/\.ics$/i.test(nombre)) continue;
+      const inicio = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+      const datos = new Uint8Array(buffer, inicio, tam);
+      if (metodo === 0) textos.push(new TextDecoder().decode(datos));
+      else if (metodo === 8) textos.push(await new Response(new Blob([datos]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text());
+    }
+    return textos;
+  }
+
+  /* ---------- Agenda ---------- */
+  const CLAVE_AGENDA = "panel.agenda";
+  let diaElegido = 0;
+
+  async function importarArchivos(archivos) {
+    const aviso = document.getElementById("agenda-aviso");
+    aviso.textContent = "";
+    try {
+      const textos = [];
+      for (const a of archivos) {
+        if (/\.zip$/i.test(a.name)) textos.push(...await icsDeZip(await a.arrayBuffer()));
+        else textos.push(await a.text());
+      }
+      const hace1Dia = inicioDia(new Date(), -1).getTime();
+      const eventos = textos.flatMap(leerICS).filter(e => e.rr ? (e.rr.u === undefined || e.rr.u >= hace1Dia) : e.e >= hace1Dia);
+      if (!textos.length || !textos.some(t => t.includes("BEGIN:VCALENDAR"))) {
+        aviso.textContent = "Ese archivo no parece un calendario. Elige el .zip o el .ics que descargaste de Google Calendar.";
+        return;
+      }
+      const ok = almacen.guardar(CLAVE_AGENDA, { importado: Date.now(), eventos });
+      if (!ok) aviso.textContent = "Tu agenda se ve ahora, pero este navegador no deja guardarla: tendrás que importarla de nuevo la próxima vez.";
+      diaElegido = 0;
+      pintarAgenda();
+    } catch {
+      aviso.textContent = "No he podido leer ese archivo. Prueba a descargar de nuevo el calendario de Google.";
+    }
+  }
+
+  function textoHora(o, d0, d1) {
+    if (o.ev.dia) return "Todo el día";
+    const empieza = o.s >= d0, acaba = o.e <= d1;
+    if (empieza && acaba) return o.e > o.s ? `${fmtHora.format(o.s)}–${fmtHora.format(o.e)}` : fmtHora.format(o.s);
+    if (empieza) return `Desde ${fmtHora.format(o.s)}`;
+    if (acaba) return `Hasta ${fmtHora.format(o.e)}`;
+    return "Todo el día";
+  }
+
+  function pintarAgenda() {
+    const cuerpo = document.getElementById("agenda-cuerpo");
+    const botonCabecera = document.getElementById("agenda-importar");
+    // Usa la agenda más reciente: la que trae Claude (agenda.js) o la importada a mano.
+    const importada = almacen.leer(CLAVE_AGENDA);
+    const ac = agendaClaude();
+    const deClaude = ac ? { importado: ac.generado, eventos: ac.eventos, claude: true } : null;
+    const datos = [importada, deClaude].filter(Boolean).sort((a, b) => b.importado - a.importado)[0];
+
+    if (!datos) {
+      botonCabecera.hidden = true;
+      cuerpo.innerHTML = `
+        <div class="vacio">
+          <p>Trae aquí tus citas de Google Calendar. Se leen en tu dispositivo, sin conectarse a Google.</p>
+          <div><button class="boton" data-importar>Importar calendario</button></div>
+          <details class="ayuda">
+            <summary>¿Cómo descargo mi calendario?</summary>
+            <ol>
+              <li>En el ordenador, entra en calendar.google.com.</li>
+              <li>Pulsa la rueda dentada de arriba a la derecha y luego <b>Configuración</b>.</li>
+              <li>En el menú de la izquierda, entra en <b>Importar y exportar</b>.</li>
+              <li>Pulsa <b>Exportar</b>: se descargará un archivo .zip.</li>
+              <li>Vuelve aquí, pulsa <b>Importar calendario</b> y elige ese .zip. No hace falta descomprimirlo.</li>
+            </ol>
+          </details>
+        </div>`;
+      return;
+    }
+
+    botonCabecera.hidden = false;
+    const hoy = inicioDia(new Date());
+    const ahoraMs = Date.now();
+    const finSemana = inicioDia(hoy, 7).getTime();
+    const todas = datos.eventos.flatMap(e => ocurrencias(e, hoy.getTime(), finSemana));
+    const delDia = i => {
+      const d0 = inicioDia(hoy, i).getTime(), d1 = inicioDia(hoy, i + 1).getTime();
+      return todas.filter(o => o.s < d1 && (o.e > d0 || (o.e === o.s && o.s >= d0)))
+        .sort((a, b) => (b.ev.dia ? 1 : 0) - (a.ev.dia ? 1 : 0) || a.s - b.s);
+    };
+
+    const iniciales = ["D", "L", "M", "X", "J", "V", "S"];
+    let semana = "";
+    for (let i = 0; i < 7; i++) {
+      const d = inicioDia(hoy, i), n = delDia(i).length;
+      semana += `<button class="dia${i === 0 ? " hoy" : ""}${i === diaElegido ? " activo" : ""}" data-dia="${i}"
+        aria-label="${esc(fmtDiaLargo.format(d))}: ${n} ${n === 1 ? "cita" : "citas"}">
+        <span class="ini">${iniciales[d.getDay()]}</span><span class="num">${d.getDate()}</span>
+        <span class="puntos">${'<span class="punto"></span>'.repeat(Math.min(n, 3))}</span></button>`;
+    }
+
+    const d = inicioDia(hoy, diaElegido), d0 = d.getTime(), d1 = inicioDia(hoy, diaElegido + 1).getTime();
+    const nombreDia = diaElegido === 0 ? `Hoy · ${fmtDiaLargo.format(d)}` : diaElegido === 1 ? `Mañana · ${fmtDiaLargo.format(d)}` : mayus(fmtDiaLargo.format(d));
+    const citas = delDia(diaElegido);
+    const lista = citas.length
+      ? `<ul class="lista">${citas.map(o => `
+          <li class="evento${o.e < ahoraMs && o.e > o.s ? " pasado" : ""}">
+            <span class="hora">${textoHora(o, d0, d1)}</span>
+            <span><span class="titulo">${esc(o.ev.t)}</span>${o.ev.l ? `<br><span class="lugar">${esc(o.ev.l)}</span>` : ""}</span>
+          </li>`).join("")}</ul>`
+      : `<p class="libre">Nada en la agenda. Día libre.</p>`;
+
+    const diasDesde = Math.floor((hoy - inicioDia(new Date(datos.importado))) / DIA_MS);
+    const cuando = fmtFechaHora.format(datos.importado).replace(",", " a las");
+    const origen = datos.claude ? `Agenda traída de Google por Claude el ${cuando}` : `Calendario importado el ${cuando}`;
+    const viejo = datos.claude
+      ? (diasDesde >= 2 ? ` · Hace ${diasDesde} días: pídele a Claude que la actualice.` : "")
+      : (diasDesde >= 7 ? ` · Hace ${diasDesde} días: pulsa «Actualizar» para ver citas nuevas.` : "");
+
+    cuerpo.innerHTML = `
+      <div class="semana">${semana}</div>
+      <p class="titulo-dia">${esc(nombreDia)}</p>
+      ${lista}
+      <p class="pie-tarjeta">${origen}${viejo}</p>`;
+  }
+
+  document.getElementById("agenda").addEventListener("click", e => {
+    const dia = e.target.closest("[data-dia]");
+    if (dia) { diaElegido = +dia.dataset.dia; pintarAgenda(); return; }
+    if (e.target.closest("[data-importar], #agenda-importar")) document.getElementById("agenda-archivo").click();
+  });
+  document.getElementById("agenda-archivo").addEventListener("change", e => {
+    if (e.target.files.length) importarArchivos([...e.target.files]);
+    e.target.value = "";
+  });
+
+  pintarAgenda();
+
+  /* ---------- Utilidades: euros, fechas y avisos ---------- */
+  const fmtEuros = (() => {
+    try { return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", useGrouping: "always" }); }
+    catch { return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }); }
+  })();
+  const euros = n => fmtEuros.format(n);
+  // Entiende "12,50", "1.234,56", "12.50" o "45 €".
+  function leerImporte(texto) {
+    let t = String(texto ?? "").replace(/[€\s]/g, "");
+    if (!t) return null;
+    if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+    const n = Number(t);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : NaN;
+  }
+  const aFecha = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const deFecha = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const fmtFecha = new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const fmtMesCorto = new Intl.DateTimeFormat("es-ES", { month: "short" });
+  const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+  // Lista que enseña los primeros elementos y un botón «Ver N más» al final; al abrirla,
+  // el resto aparece seguido y el botón baja al final como «Ver menos».
+  const plegablesAbiertos = new Set();
+  function plegable(id, items, pintar, clase, estilo = "", visibles = 5) {
+    const filas = items.map((it, i) => {
+      const html = pintar(it);
+      return i < visibles ? html : html.replace('<li class="', '<li class="extra ');
+    }).join("");
+    const resto = items.length - visibles;
+    const abierto = plegablesAbiertos.has(id);
+    return `<div class="plegable${abierto ? " abierto" : ""}" data-plegable="${id}">
+      <ul class="${clase}" style="${estilo}">${filas}</ul>
+      ${resto > 0 ? `<button type="button" class="ver-mas boton-plegar" data-plegar="${id}" aria-expanded="${abierto}">${abierto ? "Ver menos ▴" : `Ver ${resto} más ▾`}</button>` : ""}
+    </div>`;
+  }
+  document.addEventListener("click", e => {
+    const boton = e.target.closest("[data-plegar]");
+    if (!boton) return;
+    const caja = boton.closest(".plegable"), id = boton.dataset.plegar;
+    const abierto = caja.classList.toggle("abierto");
+    if (abierto) plegablesAbiertos.add(id); else plegablesAbiertos.delete(id);
+    const resto = caja.querySelectorAll("li.extra").length;
+    boton.textContent = abierto ? "Ver menos ▴" : `Ver ${resto} más ▾`;
+    boton.setAttribute("aria-expanded", abierto);
+  });
+
+  let temporizadorToast, accionDeshacer;
+  function avisar(texto, deshacer) {
+    const toast = document.getElementById("toast");
+    document.getElementById("toast-texto").textContent = texto;
+    document.getElementById("toast-deshacer").hidden = !deshacer;
+    accionDeshacer = deshacer;
+    toast.classList.add("visible");
+    clearTimeout(temporizadorToast);
+    temporizadorToast = setTimeout(() => toast.classList.remove("visible"), 6000);
+  }
+  document.getElementById("toast-deshacer").addEventListener("click", () => {
+    if (accionDeshacer) accionDeshacer();
+    accionDeshacer = null;
+    document.getElementById("toast").classList.remove("visible");
+  });
+
+  /* ---------- Lo que vence ---------- */
+  const CLAVE_VENCE = "panel.vence";
+  const REPITE = { no: "", mensual: "cada mes", trimestral: "cada 3 meses", anual: "cada año" };
+  const MESES_REPITE = { mensual: 1, trimestral: 3, anual: 12 };
+  let venceVerTodo = false, venceEditando = null;
+  const leerVence = () => almacen.leer(CLAVE_VENCE) || [];
+  const guardarVence = lista => { if (!almacen.guardar(CLAVE_VENCE, lista)) avisar("Este navegador no deja guardar: los cambios se perderán al cerrar."); };
+
+  // Siguiente fecha de algo que se repite (respeta el día original: 31 → 28 feb → 31 mar).
+  function siguienteVencimiento(v) {
+    const d = aFecha(v.fecha), dia = v.dia || d.getDate();
+    const mes = d.getMonth() + MESES_REPITE[v.repite];
+    const ultimo = new Date(d.getFullYear(), mes + 1, 0).getDate();
+    return deFecha(new Date(d.getFullYear(), mes, Math.min(dia, ultimo)));
+  }
+
+  function textoPlazo(dias) {
+    if (dias < 0) return `Venció hace ${plural(-dias, "día", "días")}`;
+    if (dias === 0) return "Vence hoy";
+    if (dias === 1) return "Vence mañana";
+    return `Faltan ${dias} días`;
+  }
+
+  function pintarVence() {
+    const cuerpo = document.getElementById("vence-cuerpo");
+    const lista = leerVence().sort((a, b) => a.fecha.localeCompare(b.fecha));
+    document.getElementById("vence-anadir").hidden = !lista.length;
+
+    if (!lista.length) {
+      cuerpo.innerHTML = `
+        <div class="vacio">
+          <p>Apunta lo que tienes que pagar o hacer antes de una fecha: el IBI, la ITV, renovar el DNI…</p>
+          <div><button class="boton" data-anadir>Añadir el primero</button></div>
+        </div>`;
+      return;
+    }
+
+    const hoy = inicioDia(new Date());
+    const conDias = lista.map(v => ({ ...v, dias: Math.round((aFecha(v.fecha) - hoy) / DIA_MS) }));
+    const vencidos = conDias.filter(v => v.dias < 0).length;
+    const semana = conDias.filter(v => v.dias >= 0 && v.dias <= 7).length;
+    const importe30 = conDias.filter(v => v.dias <= 30 && v.importe).reduce((s, v) => s + v.importe, 0);
+    const visibles = venceVerTodo ? conDias : conDias.filter(v => v.dias <= 30);
+    const ocultos = conDias.length - visibles.length;
+
+    const chips = [
+      vencidos ? `<span class="chip alerta"><b>${vencidos}</b> ${vencidos === 1 ? "vencido" : "vencidos"}</span>` : "",
+      `<span class="chip"><b>${semana}</b> esta semana</span>`,
+      importe30 ? `<span class="chip"><b>${euros(importe30)}</b> en 30 días</span>` : ""
+    ].join("");
+
+    const filas = visibles.map(v => {
+      const estado = v.dias < 0 ? "vencido" : v.dias === 0 ? "hoy" : v.dias <= 7 ? "pronto" : "";
+      const f = aFecha(v.fecha);
+      const detalles = [textoPlazo(v.dias), v.tipo, REPITE[v.repite]].filter(Boolean).join(" · ");
+      return `
+        <li class="venc ${estado}">
+          <div class="venc-fecha" title="${fmtFecha.format(f)}"><span class="d">${f.getDate()}</span><span class="m">${fmtMesCorto.format(f).replace(".", "")}</span></div>
+          <button class="venc-info" data-editar="${v.id}" aria-label="Editar ${esc(v.nombre)}, ${fmtFecha.format(f)}">
+            <span class="titulo">${esc(v.nombre)}</span><span class="sub">${esc(detalles)}</span>
+          </button>
+          <span class="venc-importe">${v.importe ? euros(v.importe) : ""}</span>
+          <button class="hecho" data-hecho="${v.id}" aria-label="Marcar como hecho: ${esc(v.nombre)}" title="Hecho">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg>
+          </button>
+        </li>`;
+    }).join("");
+
+    cuerpo.innerHTML = `
+      <div class="resumen">${chips}</div>
+      ${visibles.length ? `<ul class="lista">${filas}</ul>` : `<p class="libre">Nada en los próximos 30 días.</p>`}
+      ${ocultos || venceVerTodo ? `<button class="ver-mas" data-ver-todo>${venceVerTodo ? "Ver solo los próximos 30 días" : `Ver más adelante (${ocultos})`}</button>` : ""}`;
+  }
+
+  function abrirVence(id) {
+    const form = document.getElementById("vence-form");
+    const v = id ? leerVence().find(x => x.id === id) : null;
+    venceEditando = v ? v.id : null;
+    document.getElementById("vence-form-titulo").textContent = v ? "Editar vencimiento" : "Añadir vencimiento";
+    document.getElementById("vence-borrar").hidden = !v;
+    document.getElementById("vence-error").textContent = "";
+    form.nombre.value = v?.nombre ?? "";
+    form.fecha.value = v?.fecha ?? deFecha(new Date());
+    form.importe.value = v?.importe ? v.importe.toFixed(2).replace(".", ",") : "";
+    form.tipo.value = v?.tipo ?? "Pago";
+    form.repite.value = v?.repite ?? "no";
+    document.getElementById("vence-dialogo").showModal();
+    form.nombre.focus();
+  }
+
+  document.getElementById("vence-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const form = e.target, error = document.getElementById("vence-error");
+    const nombre = form.nombre.value.trim(), fecha = form.fecha.value, importe = leerImporte(form.importe.value);
+    if (!nombre) { error.textContent = "Escribe qué es."; form.nombre.focus(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { error.textContent = "Elige una fecha."; form.fecha.focus(); return; }
+    if (Number.isNaN(importe)) { error.textContent = "El importe no se entiende. Escríbelo así: 45,90"; form.importe.focus(); return; }
+
+    const lista = leerVence();
+    const datos = { nombre, fecha, tipo: form.tipo.value, repite: form.repite.value, dia: aFecha(fecha).getDate() };
+    if (importe) datos.importe = importe;
+    if (venceEditando) {
+      const i = lista.findIndex(x => x.id === venceEditando);
+      if (i >= 0) lista[i] = { id: venceEditando, ...datos };
+    } else lista.push({ id: nuevoId(), ...datos });
+    guardarVence(lista);
+    document.getElementById("vence-dialogo").close();
+    pintarVence();
+    avisar(venceEditando ? "Cambios guardados." : `«${nombre}» añadido.`);
+  });
+
+  document.getElementById("vence-cancelar").addEventListener("click", () => document.getElementById("vence-dialogo").close());
+
+  document.getElementById("vence-borrar").addEventListener("click", () => {
+    const antes = leerVence(), v = antes.find(x => x.id === venceEditando);
+    guardarVence(antes.filter(x => x.id !== venceEditando));
+    document.getElementById("vence-dialogo").close();
+    pintarVence();
+    avisar(`«${v?.nombre}» borrado.`, () => { guardarVence(antes); pintarVence(); });
+  });
+
+  document.getElementById("vence").addEventListener("click", e => {
+    if (e.target.closest("[data-anadir], #vence-anadir")) return abrirVence();
+    if (e.target.closest("[data-ver-todo]")) { venceVerTodo = !venceVerTodo; return pintarVence(); }
+    const editar = e.target.closest("[data-editar]");
+    if (editar) return abrirVence(editar.dataset.editar);
+    const hecho = e.target.closest("[data-hecho]");
+    if (hecho) {
+      const antes = leerVence();
+      const v = antes.find(x => x.id === hecho.dataset.hecho);
+      if (!v) return;
+      let texto;
+      if (v.repite && v.repite !== "no") {
+        const siguiente = siguienteVencimiento(v);
+        guardarVence(antes.map(x => x.id === v.id ? { ...x, fecha: siguiente, dia: x.dia || aFecha(x.fecha).getDate() } : x));
+        texto = `Hecho. El próximo, el ${fmtFecha.format(aFecha(siguiente))}.`;
+      } else {
+        guardarVence(antes.filter(x => x.id !== v.id));
+        texto = `«${v.nombre}» hecho.`;
+      }
+      pintarVence();
+      avisar(texto, () => { guardarVence(antes); pintarVence(); });
+    }
+  });
+
+  pintarVence();
+
+  /* ---------- Dinero del mes ---------- */
+  const CLAVE_DINERO = "panel.dinero";
+  const CATEGORIAS = {
+    gasto: ["Casa", "Comida", "Transporte", "Salud", "Ocio", "Ropa", "Suscripciones", "Otros"],
+    ingreso: ["Nómina", "Extra", "Otros"]
+  };
+  const COLOR_INGRESOS = "#3987e5", COLOR_GASTOS = "#d95926";   // paleta validada para fondo oscuro
+  const fmtMesLargo = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" });
+  const fmtMesSolo = new Intl.DateTimeFormat("es-ES", { month: "long" });
+  const fmtDiaMes = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
+  const fmtEurosRedondo = (() => {
+    try { return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0, useGrouping: "always" }); }
+    catch { return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 }); }
+  })();
+  const ahoraMes = new Date();
+  let mesVisto = new Date(ahoraMes.getFullYear(), ahoraMes.getMonth(), 1);
+  let dineroVerTodo = false, dineroEditando = null;
+  const claveMes = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const leerDinero = () => almacen.leer(CLAVE_DINERO) || [];
+  const guardarDinero = l => {
+    if (!almacen.guardar(CLAVE_DINERO, l)) avisar("Este navegador no deja guardar: los cambios se perderán al cerrar.");
+    setTimeout(pintarHucha);   // ingresos y gastos también mueven la hucha
+  };
+
+  // Los gastos fijos entran solos en el mes, el día que se cobran (desde su primer cobro).
+  // Los que aún no han llegado cuentan como «previsto».
+  function cobrosFijosDelMes(clave) {
+    const fijos = almacen.leer("panel.suscripciones") || [];
+    const [y, mo] = clave.split("-").map(Number), mesNum = y * 12 + (mo - 1);
+    const hoyClave = deFecha(new Date()), resultado = [];
+    for (const s of fijos) {
+      const ancla = aFecha(s.fecha), desde = s.desde || s.fecha;
+      const diff = mesNum - (ancla.getFullYear() * 12 + ancla.getMonth());
+      if (((diff % s.cada) + s.cada) % s.cada !== 0) continue;
+      const ultimo = new Date(y, mo, 0).getDate();
+      const fecha = deFecha(new Date(y, mo - 1, Math.min(s.dia || ancla.getDate(), ultimo)));
+      if (fecha < desde) continue;
+      resultado.push({ id: `fijo-${s.id}-${clave}`, fijoId: s.id, tipo: "gasto", importe: s.importe, fecha, cat: "Gastos fijos", concepto: s.nombre, auto: true, previsto: fecha > hoyClave });
+    }
+    return resultado;
+  }
+
+  function totalesMes(lista, clave) {
+    const delMes = [...lista.filter(m => m.fecha.startsWith(clave)), ...cobrosFijosDelMes(clave)];
+    const ing = delMes.filter(m => m.tipo === "ingreso").reduce((s, m) => s + m.importe, 0);
+    const gas = delMes.filter(m => m.tipo === "gasto").reduce((s, m) => s + m.importe, 0);
+    return { delMes, ing: Math.round(ing * 100) / 100, gas: Math.round(gas * 100) / 100 };
+  }
+
+  // Redondea el máximo del eje a un número "bonito" (100, 200, 500, 1.000…).
+  function maximoBonito(v) {
+    if (v <= 0) return 100;
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(x => x * p).find(x => x >= v);
+  }
+
+  function barraRedondeada(x, y, w, h, r) {
+    r = Math.min(r, h, w / 2);
+    return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+  }
+
+  function graficoMeses(lista) {
+    const meses = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(mesVisto.getFullYear(), mesVisto.getMonth() - i, 1);
+      meses.push({ d, clave: claveMes(d), ...totalesMes(lista, claveMes(d)) });
+    }
+    const W = 340, H = 170, izq = 46, abajo = 22, arriba = 8;
+    const max = maximoBonito(Math.max(...meses.map(m => Math.max(m.ing, m.gas))));
+    const alto = H - abajo - arriba, ancho = W - izq;
+    const y = v => arriba + alto - (v / max) * alto;
+    const grupo = ancho / 6, barra = Math.min(16, (grupo - 14) / 2);
+
+    let svg = "";
+    for (const v of [0, max / 2, max]) {
+      svg += `<line x1="${izq}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "#383835" : "#2c2c2a"}" stroke-width="1"/>
+              <text x="${izq - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="#898781">${fmtEurosRedondo.format(v)} €</text>`;
+    }
+    meses.forEach((m, i) => {
+      const x0 = izq + i * grupo, cx = x0 + grupo / 2, activo = m.clave === claveMes(mesVisto);
+      svg += `<g class="zona${activo ? " activa" : ""}" data-mes="${m.clave}" data-i="${i}">
+        <rect class="fondo" x="${x0 + 2}" y="${arriba}" width="${grupo - 4}" height="${alto + abajo}" rx="6" fill="transparent"/>`;
+      if (m.ing > 0) svg += `<path d="${barraRedondeada(cx - barra - 1, y(m.ing), barra, y(0) - y(m.ing), 4)}" fill="${COLOR_INGRESOS}"/>`;
+      if (m.gas > 0) svg += `<path d="${barraRedondeada(cx + 1, y(m.gas), barra, y(0) - y(m.gas), 4)}" fill="${COLOR_GASTOS}"/>`;
+      svg += `<text x="${cx}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${activo ? "#e6edf3" : "#898781"}" font-weight="${activo ? 600 : 400}">${fmtMesCorto.format(m.d).replace(".", "")}</text></g>`;
+    });
+
+    const tabla = meses.map(m => `${mayus(fmtMesSolo.format(m.d))}: ingresos ${euros(m.ing)}, gastos ${euros(m.gas)}`).join(". ");
+    graficoMeses.datos = meses;
+    return `
+      <div class="leyenda"><span><i style="background:${COLOR_INGRESOS}"></i>Ingresos</span><span><i style="background:${COLOR_GASTOS}"></i>Gastos</span></div>
+      <div class="grafico">
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ingresos y gastos de los últimos 6 meses. ${esc(tabla)}">${svg}</svg>
+        <div class="tooltip" id="dinero-tooltip" hidden></div>
+      </div>`;
+  }
+
+  function pintarDinero() {
+    const cuerpo = document.getElementById("dinero-cuerpo");
+    const lista = leerDinero();
+    const hayFijos = (almacen.leer("panel.suscripciones") || []).length > 0;
+    document.getElementById("dinero-anadir").hidden = !lista.length && !hayFijos;
+
+    if (!lista.length && !hayFijos) {
+      cuerpo.innerHTML = `
+        <div class="vacio">
+          <p>Apunta tus ingresos y gastos y verás en qué se va el dinero y cuánto te queda este mes.</p>
+          <div><button class="boton" data-anadir>Apuntar el primero</button></div>
+        </div>`;
+      return;
+    }
+
+    const clave = claveMes(mesVisto);
+    const { delMes, ing, gas } = totalesMes(lista, clave);
+    const queda = Math.round((ing - gas) * 100) / 100;
+    const previstos = Math.round(delMes.filter(m => m.previsto).reduce((s, m) => s + m.importe, 0) * 100) / 100;
+    const esActual = clave === claveMes(new Date());
+
+    const porCat = {};
+    for (const m of delMes.filter(m => m.tipo === "gasto")) porCat[m.cat] = (porCat[m.cat] || 0) + m.importe;
+    const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
+    const maxCat = cats.length ? cats[0][1] : 1;
+    const barras = cats.length
+      ? `<ul class="cats">${cats.map(([c, v]) => `
+          <li class="cat" title="${esc(c)}: ${euros(v)}">
+            <span>${esc(c)}<span class="pct">${Math.round((v / gas) * 100)} %</span></span><span>${euros(v)}</span>
+            <span class="barra"><span style="width:${(v / maxCat) * 100}%"></span></span>
+          </li>`).join("")}</ul>`
+      : `<p class="libre">Sin gastos este mes.</p>`;
+
+    const movs = [...delMes].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));
+    const visibles = dineroVerTodo ? movs : movs.slice(0, 5);
+    const listaMovs = movs.length
+      ? `<ul class="lista" style="gap:0">${visibles.map(m => `
+          <li class="mov${m.previsto ? " previsto" : ""}" ${m.auto ? `data-editar-fijo="${m.fijoId}"` : `data-editar="${m.id}"`} tabindex="0" role="button" aria-label="Editar ${esc(m.concepto || m.cat)}">
+            <span><span class="titulo">${esc(m.concepto || m.cat)}</span><br><span class="sub">${esc(fmtDiaMes.format(aFecha(m.fecha)).replace(".", ""))}${m.concepto ? " · " + esc(m.cat) : ""}${m.auto ? ` · <span class="etiqueta">${m.previsto ? "previsto" : "automático"}</span>` : ""}</span></span>
+            <span class="imp ${m.tipo}">${m.tipo === "ingreso" ? "+" : "−"}${euros(m.importe)}</span>
+          </li>`).join("")}</ul>
+        ${movs.length > 5 ? `<button class="ver-mas" data-ver-todo>${dineroVerTodo ? "Ver menos" : `Ver todos (${movs.length})`}</button>` : ""}`
+      : `<p class="libre">Sin movimientos este mes.</p>`;
+
+    cuerpo.innerHTML = `
+      <div class="cabecera" style="margin-bottom:10px">
+        <div class="mes-nav" style="margin-left:0">
+          <button class="flecha" data-mes-mover="-1" aria-label="Mes anterior">‹</button>
+          <span>${mayus(fmtMesLargo.format(mesVisto))}</span>
+          <button class="flecha" data-mes-mover="1" aria-label="Mes siguiente">›</button>
+        </div>
+        ${esActual ? "" : `<button class="ver-mas" style="padding:0" data-mes-hoy>Volver a este mes</button>`}
+      </div>
+      <div class="dinero-cols">
+        <div>
+          <div class="cifras">
+            <div class="cifra"><div class="et">Ingresos</div><div class="val">${euros(ing)}</div></div>
+            <div class="cifra"><div class="et">Gastos</div><div class="val">${euros(gas)}</div>${previstos ? `<div class="et">${euros(previstos)} previstos</div>` : ""}</div>
+            <div class="cifra queda${queda < 0 ? " negativo" : ""}"><div class="et">${queda < 0 ? "Te pasas" : "Te queda"}</div><div class="val">${queda < 0 ? "−" : ""}${euros(Math.abs(queda))}</div></div>
+          </div>
+          <p class="subtitulo">Gastos por categoría</p>
+          ${barras}
+        </div>
+        <div>
+          <p class="subtitulo">Últimos 6 meses</p>
+          ${graficoMeses(lista)}
+          <p class="subtitulo">Movimientos</p>
+          ${listaMovs}
+        </div>
+      </div>`;
+  }
+
+  function rellenarCategorias(tipo, elegida) {
+    const sel = document.getElementById("dinero-form").cat;
+    sel.innerHTML = CATEGORIAS[tipo].map(c => `<option${c === elegida ? " selected" : ""}>${c}</option>`).join("");
+  }
+
+  function abrirDinero(id) {
+    const form = document.getElementById("dinero-form");
+    const m = id ? leerDinero().find(x => x.id === id) : null;
+    dineroEditando = m ? m.id : null;
+    document.getElementById("dinero-form-titulo").textContent = m ? "Editar movimiento" : "Apuntar movimiento";
+    document.getElementById("dinero-borrar").hidden = !m;
+    document.getElementById("dinero-error").textContent = "";
+    const tipo = m?.tipo ?? "gasto";
+    form.tipo.value = tipo;
+    rellenarCategorias(tipo, m?.cat);
+    form.importe.value = m ? m.importe.toFixed(2).replace(".", ",") : "";
+    const hoy = new Date();
+    form.fecha.value = m?.fecha ?? (claveMes(mesVisto) === claveMes(hoy) ? deFecha(hoy) : `${claveMes(mesVisto)}-01`);
+    form.concepto.value = m?.concepto ?? "";
+    document.getElementById("dinero-dialogo").showModal();
+    form.importe.focus();
+  }
+
+  document.getElementById("dinero-form").addEventListener("change", e => {
+    if (e.target.name === "tipo") rellenarCategorias(e.target.value);
+  });
+
+  document.getElementById("dinero-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const form = e.target, error = document.getElementById("dinero-error");
+    const importe = leerImporte(form.importe.value), fecha = form.fecha.value;
+    if (!importe) { error.textContent = Number.isNaN(importe) ? "El importe no se entiende. Escríbelo así: 45,90" : "Escribe el importe."; form.importe.focus(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { error.textContent = "Elige una fecha."; form.fecha.focus(); return; }
+    const datos = { tipo: form.tipo.value, importe, fecha, cat: form.cat.value };
+    const concepto = form.concepto.value.trim();
+    if (concepto) datos.concepto = concepto;
+
+    const lista = leerDinero();
+    if (dineroEditando) {
+      const i = lista.findIndex(x => x.id === dineroEditando);
+      if (i >= 0) lista[i] = { id: dineroEditando, ...datos };
+    } else lista.push({ id: nuevoId(), ...datos });
+    guardarDinero(lista);
+    document.getElementById("dinero-dialogo").close();
+    mesVisto = new Date(aFecha(fecha).getFullYear(), aFecha(fecha).getMonth(), 1);
+    pintarDinero();
+    avisar(dineroEditando ? "Cambios guardados." : `${datos.tipo === "ingreso" ? "Ingreso" : "Gasto"} de ${euros(importe)} apuntado.`);
+  });
+
+  document.getElementById("dinero-cancelar").addEventListener("click", () => document.getElementById("dinero-dialogo").close());
+
+  document.getElementById("dinero-borrar").addEventListener("click", () => {
+    const antes = leerDinero();
+    guardarDinero(antes.filter(x => x.id !== dineroEditando));
+    document.getElementById("dinero-dialogo").close();
+    pintarDinero();
+    avisar("Movimiento borrado.", () => { guardarDinero(antes); pintarDinero(); });
+  });
+
+  const tarjetaDinero = document.getElementById("dinero");
+  tarjetaDinero.addEventListener("click", e => {
+    if (e.target.closest("[data-anadir], #dinero-anadir")) return abrirDinero();
+    if (e.target.closest("[data-ver-todo]")) { dineroVerTodo = !dineroVerTodo; return pintarDinero(); }
+    if (e.target.closest("[data-mes-hoy]")) { mesVisto = new Date(new Date().getFullYear(), new Date().getMonth(), 1); dineroVerTodo = false; return pintarDinero(); }
+    const mover = e.target.closest("[data-mes-mover]");
+    if (mover) { mesVisto = new Date(mesVisto.getFullYear(), mesVisto.getMonth() + +mover.dataset.mesMover, 1); dineroVerTodo = false; return pintarDinero(); }
+    const zona = e.target.closest("[data-mes]");
+    if (zona) { const [yy, mm] = zona.dataset.mes.split("-").map(Number); mesVisto = new Date(yy, mm - 1, 1); dineroVerTodo = false; return pintarDinero(); }
+    const fijo = e.target.closest("[data-editar-fijo]");
+    if (fijo) return abrirSubs(fijo.dataset.editarFijo);
+    const editar = e.target.closest("[data-editar]");
+    if (editar) return abrirDinero(editar.dataset.editar);
+  });
+  tarjetaDinero.addEventListener("keydown", e => {
+    const editar = e.target.closest(".mov[data-editar], .mov[data-editar-fijo]");
+    if (editar && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      if (editar.dataset.editarFijo) abrirSubs(editar.dataset.editarFijo); else abrirDinero(editar.dataset.editar);
+    }
+  });
+
+  // Recuadro con los datos exactos al pasar por encima de un mes del gráfico.
+  tarjetaDinero.addEventListener("pointerover", e => {
+    const zona = e.target.closest(".grafico .zona");
+    const tip = document.getElementById("dinero-tooltip");
+    if (!tip) return;
+    if (!zona) { tip.hidden = true; return; }
+    const m = graficoMeses.datos[+zona.dataset.i];
+    tip.innerHTML = `<b>${mayus(fmtMesLargo.format(m.d))}</b>
+      <span><i style="background:${COLOR_INGRESOS}"></i>Ingresos ${euros(m.ing)}</span><br>
+      <span><i style="background:${COLOR_GASTOS}"></i>Gastos ${euros(m.gas)}</span>`;
+    const caja = zona.getBoundingClientRect(), padre = tip.parentElement.getBoundingClientRect();
+    const x = Math.min(Math.max(caja.left + caja.width / 2 - padre.left, 70), padre.width - 70);
+    tip.style.left = `${x}px`;
+    tip.style.top = `${caja.top - padre.top + 4}px`;
+    tip.hidden = false;
+  });
+  tarjetaDinero.addEventListener("pointerleave", () => { const t = document.getElementById("dinero-tooltip"); if (t) t.hidden = true; });
+
+  pintarDinero();
+
+  /* ---------- Hábitos ---------- */
+  const CLAVE_HABITOS = "panel.habitos";
+  const NIVELES = ["#0f141b", "color-mix(in srgb, var(--habitos) 28%, #0f141b)", "color-mix(in srgb, var(--habitos) 52%, #0f141b)", "color-mix(in srgb, var(--habitos) 76%, #0f141b)", "var(--habitos)"];
+  let habitosEditando = null;
+  const leerHabitos = () => almacen.leer(CLAVE_HABITOS) || { lista: [], hechos: {} };
+  const guardarHabitos = d => { if (!almacen.guardar(CLAVE_HABITOS, d)) avisar("Este navegador no deja guardar: los cambios se perderán al cerrar."); };
+  const hecho = (d, id, dia) => (d.hechos[dia] || []).includes(id);
+
+  // Días seguidos cumpliendo un hábito (si hoy aún no está hecho, cuenta desde ayer).
+  function racha(d, id) {
+    let dia = inicioDia(new Date());
+    if (!hecho(d, id, deFecha(dia))) dia = inicioDia(dia, -1);
+    let n = 0;
+    while (hecho(d, id, deFecha(dia)) && n < 3660) { n++; dia = inicioDia(dia, -1); }
+    return n;
+  }
+
+  // Objetivo semanal: 7 = cada día; 1 a 6 = veces por semana (semana de lunes a domingo).
+  const objetivo = h => h.objetivo || 7;
+  const lunesDe = dia => inicioDia(dia, -((dia.getDay() + 6) % 7));
+  const vecesSemana = (d, id, lunes) => {
+    let n = 0;
+    for (let i = 0; i < 7; i++) if (hecho(d, id, deFecha(inicioDia(lunes, i)))) n++;
+    return n;
+  };
+  // Semanas seguidas cumpliendo el objetivo (si esta semana aún no se ha cumplido, cuenta desde la anterior).
+  function rachaSemanal(d, h) {
+    let lunes = lunesDe(inicioDia(new Date()));
+    if (vecesSemana(d, h.id, lunes) < objetivo(h)) lunes = inicioDia(lunes, -7);
+    let n = 0;
+    while (vecesSemana(d, h.id, lunes) >= objetivo(h) && n < 520) { n++; lunes = inicioDia(lunes, -7); }
+    return n;
+  }
+
+  function mapaHabitos(d) {
+    const hoy = inicioDia(new Date());
+    const lunes = inicioDia(hoy, -((hoy.getDay() + 6) % 7) - 7 * 11);
+    let celdas = "";
+    for (let i = 0; i < 84; i++) {
+      const dia = inicioDia(lunes, i), clave = deFecha(dia);
+      if (dia > hoy) { celdas += `<span class="celda futuro"></span>`; continue; }
+      const activos = d.lista.filter(h => h.creado <= clave);
+      const n = activos.filter(h => hecho(d, h.id, clave)).length;
+      const f = activos.length ? n / activos.length : 0;
+      const nivel = f === 0 ? 0 : Math.min(4, Math.ceil(f * 4));
+      const texto = `${mayus(fmtDiaLargo.format(dia))}: ${activos.length ? `${n} de ${activos.length}` : "sin hábitos"}`;
+      celdas += `<span class="celda" style="background:${NIVELES[nivel]}" title="${texto}"></span>`;
+    }
+    const dias = ["L", "", "X", "", "V", "", "D"].map(x => `<span>${x}</span>`).join("");
+    return `
+      <p class="subtitulo">Últimas 12 semanas</p>
+      <div class="mapa-envoltura" role="img" aria-label="Mapa de hábitos de las últimas 12 semanas: cuanto más intenso el color, más hábitos cumplidos ese día.">
+        <div class="mapa-dias">${dias}</div>
+        <div class="mapa">${celdas}</div>
+      </div>
+      <div class="mapa-leyenda">Menos ${NIVELES.map(c => `<span class="celda" style="background:${c}"></span>`).join("")} Más</div>`;
+  }
+
+  function pintarHabitos() {
+    const cuerpo = document.getElementById("habitos-cuerpo");
+    const d = leerHabitos();
+    document.getElementById("habitos-anadir").hidden = !d.lista.length;
+
+    if (!d.lista.length) {
+      cuerpo.innerHTML = `
+        <div class="vacio">
+          <p>Añade los hábitos que quieres cuidar (leer, caminar, beber agua…) y márcalos cada día.</p>
+          <div><button class="boton" data-anadir>Añadir el primero</button></div>
+        </div>`;
+      return;
+    }
+
+    const hoy = inicioDia(new Date()), claveHoy = deFecha(hoy), lunesHoy = lunesDe(hoy);
+    const diarios = d.lista.filter(h => objetivo(h) === 7), semanales = d.lista.filter(h => objetivo(h) < 7);
+    const hechosHoy = diarios.filter(h => hecho(d, h.id, claveHoy)).length;
+    const semanalesCumplidos = semanales.filter(h => vecesSemana(d, h.id, lunesHoy) >= objetivo(h)).length;
+    const iniciales = ["D", "L", "M", "X", "J", "V", "S"];
+
+    const filas = d.lista.map(h => {
+      const siHoy = hecho(d, h.id, claveHoy), semanal = objetivo(h) < 7;
+      const r = semanal ? rachaSemanal(d, h) : racha(d, h.id);
+      const veces = vecesSemana(d, h.id, lunesHoy), cumplido = semanal && veces >= objetivo(h);
+      const textoRacha = r ? (semanal ? plural(r, "semana seguida", "semanas seguidas") : plural(r, "día seguido", "días seguidos")) : "Sin racha";
+      const lineaSemana = semanal
+        ? `<div class="objetivo-semana${cumplido ? " cumplido" : ""}">Esta semana: <b>${veces} de ${objetivo(h)}</b>${cumplido ? " · ¡Objetivo cumplido!" : ` · ${plural(objetivo(h), "vez", "veces")} por semana`}</div>` : "";
+      let semana = "";
+      for (let i = -6; i <= 0; i++) {
+        const dia = inicioDia(hoy, i), clave = deFecha(dia), si = hecho(d, h.id, clave);
+        semana += `<button class="punto-dia${si ? " si" : ""}${i === 0 ? " hoy" : ""}" data-marcar="${h.id}" data-dia="${clave}"
+          aria-pressed="${si}" aria-label="${esc(h.nombre)}, ${fmtDiaLargo.format(dia)}">${iniciales[dia.getDay()]}</button>`;
+      }
+      return `
+        <li class="habito">
+          <button class="marca${siHoy ? " hecho-hoy" : ""}" data-marcar="${h.id}" data-dia="${claveHoy}" aria-pressed="${siHoy}" aria-label="${esc(h.nombre)}: hecho hoy">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg>
+          </button>
+          <div>
+            <div class="cab">
+              <button class="venc-info" data-editar="${h.id}"><span class="titulo">${esc(h.nombre)}</span></button>
+              <span class="racha${r ? " activa" : ""}">${textoRacha}</span>
+            </div>
+            ${lineaSemana}
+            <div class="semanita">${semana}</div>
+          </div>
+        </li>`;
+    }).join("");
+
+    const barraProgreso = (texto, hechos, total) => `
+      <div class="progreso">
+        <div class="texto">${texto} <b>${hechos} de ${total}</b>${hechos === total ? " · ¡Todo hecho!" : ""}</div>
+        <div class="pista"><span style="width:${(hechos / total) * 100}%"></span></div>
+      </div>`;
+    cuerpo.innerHTML = `
+      ${diarios.length ? barraProgreso("Hoy llevas", hechosHoy, diarios.length) : ""}
+      ${semanales.length ? barraProgreso("Objetivos de la semana:", semanalesCumplidos, semanales.length) : ""}
+      <ul class="lista">${filas}</ul>
+      ${mapaHabitos(d)}`;
+  }
+
+  function abrirHabito(id) {
+    const form = document.getElementById("habitos-form");
+    const h = id ? leerHabitos().lista.find(x => x.id === id) : null;
+    habitosEditando = h ? h.id : null;
+    document.getElementById("habitos-form-titulo").textContent = h ? "Editar hábito" : "Añadir hábito";
+    document.getElementById("habitos-borrar").hidden = !h;
+    document.getElementById("habitos-error").textContent = "";
+    form.nombre.value = h?.nombre ?? "";
+    form.objetivo.value = String(h ? objetivo(h) : 7);
+    document.getElementById("habitos-dialogo").showModal();
+    form.nombre.focus();
+  }
+
+  document.getElementById("habitos-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const form = e.target, nombre = form.nombre.value.trim();
+    if (!nombre) { document.getElementById("habitos-error").textContent = "Escribe el hábito."; form.nombre.focus(); return; }
+    const d = leerHabitos(), obj = +form.objetivo.value;
+    if (habitosEditando) d.lista = d.lista.map(h => h.id === habitosEditando ? { ...h, nombre, objetivo: obj } : h);
+    else d.lista.push({ id: nuevoId(), nombre, objetivo: obj, creado: deFecha(new Date()) });
+    guardarHabitos(d);
+    document.getElementById("habitos-dialogo").close();
+    pintarHabitos();
+    avisar(habitosEditando ? "Cambios guardados." : `«${nombre}» añadido.`);
+  });
+
+  document.getElementById("habitos-cancelar").addEventListener("click", () => document.getElementById("habitos-dialogo").close());
+
+  document.getElementById("habitos-borrar").addEventListener("click", () => {
+    const antes = leerHabitos(), h = antes.lista.find(x => x.id === habitosEditando);
+    guardarHabitos({ ...antes, lista: antes.lista.filter(x => x.id !== habitosEditando) });
+    document.getElementById("habitos-dialogo").close();
+    pintarHabitos();
+    avisar(`«${h?.nombre}» borrado.`, () => { guardarHabitos(antes); pintarHabitos(); });
+  });
+
+  document.getElementById("habitos").addEventListener("click", e => {
+    if (e.target.closest("[data-anadir], #habitos-anadir")) return abrirHabito();
+    const editar = e.target.closest("[data-editar]");
+    if (editar) return abrirHabito(editar.dataset.editar);
+    const marcar = e.target.closest("[data-marcar]");
+    if (marcar) {
+      const d = leerHabitos(), { marcar: id, dia } = marcar.dataset;
+      const lista = d.hechos[dia] || [];
+      d.hechos[dia] = lista.includes(id) ? lista.filter(x => x !== id) : [...lista, id];
+      if (!d.hechos[dia].length) delete d.hechos[dia];
+      // Si se marca un día anterior a cuando se creó el hábito, el hábito "empieza" ese día.
+      d.lista = d.lista.map(h => h.id === id && dia < h.creado ? { ...h, creado: dia } : h);
+      guardarHabitos(d);
+      pintarHabitos();
+    }
+  });
+
+  pintarHabitos();
+
+  /* ---------- Salud ---------- */
+  const CLAVE_SALUD = "panel.salud";
+  const COLOR_ANIMO = "#3987e5", COLOR_ENERGIA = "#d95926";   // paleta validada para fondo oscuro
+  const fmtNumero = (() => {
+    try { return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0, useGrouping: "always" }); }
+    catch { return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 }); }
+  })();
+  const fmtDiaCorto = new Intl.DateTimeFormat("es-ES", { weekday: "short", day: "numeric" });
+  const leerSalud = () => almacen.leer(CLAVE_SALUD) || {};
+  const guardarSalud = d => { if (!almacen.guardar(CLAVE_SALUD, d)) avisar("Este navegador no deja guardar: los cambios se perderán al cerrar."); };
+  const graficosSalud = {};
+
+  // Entiende "7,5", "7.5", "7:30", "7h30" o "7 h 30 min".
+  function leerHoras(texto) {
+    const t = String(texto ?? "").trim().toLowerCase();
+    if (!t) return null;
+    let m = t.match(/^(\d{1,2})\s*(?::|h)\s*(\d{1,2})?\s*(?:m|min)?$/);
+    if (m) return +m[1] + (+m[2] || 0) / 60;
+    m = t.match(/^(\d{1,2})(?:[.,](\d+))?\s*h?$/);
+    if (m) return +`${m[1]}.${m[2] || 0}`;
+    return NaN;
+  }
+  function textoHoras(h) {
+    const total = Math.round(h * 60), hh = Math.floor(total / 60), mm = total % 60;
+    return mm ? `${hh} h ${mm} min` : `${hh} h`;
+  }
+  const leerEntero = t => { const s = String(t ?? "").replace(/[.\s]/g, ""); if (!s) return null; return /^\d+$/.test(s) ? +s : NaN; };
+
+  // Gráfico de barras o líneas de los últimos días, con recuadro de datos al pasar por encima.
+  function graficoSalud({ id, dias, series, tipo, max, marcas, formato, referencia }) {
+    const W = 300, H = 130, izq = 34, abajo = 20, arriba = 8, n = dias.length;
+    const alto = H - abajo - arriba, ancho = W - izq, paso = ancho / n;
+    const min = tipo === "lineas" ? 1 : 0;
+    const y = v => arriba + alto - ((v - min) / (max - min)) * alto;
+    let svg = "";
+    for (const v of marcas) {
+      svg += `<line x1="${izq}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${v === min ? "#383835" : "#2c2c2a"}" stroke-width="1"/>
+              <text x="${izq - 6}" y="${y(v) + 3.5}" text-anchor="end" font-size="10" fill="#898781">${formato.eje(v)}</text>`;
+    }
+    if (referencia) svg += `<line x1="${izq}" x2="${W}" y1="${y(referencia.valor)}" y2="${y(referencia.valor)}" stroke="#898781" stroke-width="1" stroke-dasharray="3 3"/>
+      <text x="${W}" y="${y(referencia.valor) - 4}" text-anchor="end" font-size="9.5" fill="#898781">${referencia.texto}</text>`;
+
+    dias.forEach((d, i) => {
+      const x0 = izq + i * paso, cx = x0 + paso / 2, esHoy = i === n - 1;
+      svg += `<g class="zona" data-grafico="${id}" data-i="${i}">
+        <rect class="fondo" x="${x0 + 1}" y="${arriba}" width="${paso - 2}" height="${alto + abajo}" rx="4" fill="transparent"/>`;
+      if (tipo === "barras") {
+        const v = series[0].valores[i], bw = Math.min(12, paso - 6);
+        if (v > 0) svg += `<path d="${barraRedondeada(cx - bw / 2, y(Math.min(v, max)), bw, y(0) - y(Math.min(v, max)), 3)}" fill="${series[0].color}"/>`;
+      }
+      if (i % 2 === (n - 1) % 2) svg += `<text x="${cx}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="${esHoy ? "#e6edf3" : "#898781"}" font-weight="${esHoy ? 600 : 400}">${d.getDate()}</text>`;
+      svg += `</g>`;
+    });
+
+    if (tipo === "lineas") {
+      for (const s of series) {
+        let tramo = "", trazos = [];
+        s.valores.forEach((v, i) => {
+          const cx = izq + i * paso + paso / 2;
+          if (v == null) { if (tramo) trazos.push(tramo); tramo = ""; return; }
+          tramo += `${tramo ? "L" : "M"}${cx},${y(v)}`;
+        });
+        if (tramo) trazos.push(tramo);
+        svg += trazos.map(t => `<path d="${t}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`).join("");
+        s.valores.forEach((v, i) => {
+          if (v == null) return;
+          svg += `<circle cx="${izq + i * paso + paso / 2}" cy="${y(v)}" r="4" fill="${s.color}" stroke="var(--tarjeta)" stroke-width="2" pointer-events="none"/>`;
+        });
+      }
+    }
+
+    graficosSalud[id] = { dias, series, formato };
+    const leyenda = series.length > 1
+      ? `<div class="leyenda">${series.map(s => `<span><i style="background:${s.color}"></i>${s.nombre}</span>`).join("")}</div>` : "";
+    const resumen = dias.map((d, i) => `${fmtDiaLargo.format(d)}: ${series.map(s => `${s.nombre} ${s.valores[i] == null ? "sin dato" : formato.valor(s.valores[i])}`).join(", ")}`).join(". ");
+    return `${leyenda}
+      <div class="grafico">
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(resumen)}">${svg}</svg>
+        <div class="tooltip" hidden></div>
+      </div>`;
+  }
+
+  const media = vals => { const v = vals.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+
+  function pintarSalud() {
+    const cuerpo = document.getElementById("salud-cuerpo");
+    const datos = leerSalud();
+    const hay = Object.keys(datos).length > 0;
+    document.getElementById("salud-anadir").hidden = !hay;
+
+    if (!hay) {
+      cuerpo.innerHTML = `
+        <div class="vacio">
+          <p>Apunta cada día cuánto has dormido, tu ejercicio o tus pasos, y cómo andas de ánimo y energía. Verás cómo evolucionan.</p>
+          <div><button class="boton" data-anadir>Apuntar hoy</button></div>
+        </div>`;
+      return;
+    }
+
+    const hoy = inicioDia(new Date());
+    const dias = Array.from({ length: 14 }, (_, i) => inicioDia(hoy, i - 13));
+    const de = campo => dias.map(d => datos[deFecha(d)]?.[campo] ?? null);
+    const sueno = de("sueno"), min = de("min"), pasos = de("pasos"), animo = de("animo"), energia = de("energia");
+    const hoyD = datos[deFecha(hoy)] || {};
+    const media7 = vals => media(vals.slice(-7));
+
+    const tile = (et, val, nota) => `<div class="cifra"><div class="et">${et}</div><div class="val">${val ?? "—"}${nota ? ` <span class="nota">${nota}</span>` : ""}</div></div>`;
+    const ejercicioHoy = [hoyD.min != null ? `${hoyD.min} min` : null, hoyD.pasos != null ? `${fmtNumero.format(hoyD.pasos)} pasos` : null].filter(Boolean).join(" · ") || null;
+
+    // Pasos o minutos: se muestra lo que más se haya apuntado (son medidas distintas, no se mezclan en un eje).
+    const usaPasos = pasos.filter(v => v != null).length >= min.filter(v => v != null).length;
+    const actividad = usaPasos ? pasos : min;
+    const maxAct = maximoBonito(Math.max(...actividad.map(v => v || 0)));
+    const maxSueno = Math.max(...sueno.map(v => v || 0)) > 10 ? Math.ceil(Math.max(...sueno.map(v => v || 0)) / 2) * 2 : 10;
+    const mSueno = media7(sueno), mAct = media7(actividad), mAnimo = media7(animo), mEnergia = media7(energia);
+
+    cuerpo.innerHTML = `
+      <div class="salud-hoy">
+        ${tile("Dormiste anoche",hoyD.sueno != null ? textoHoras(hoyD.sueno) : null)}
+        ${tile("Ejercicio hoy", ejercicioHoy)}
+        ${tile("Ánimo hoy", hoyD.animo, hoyD.animo ? "/ 5" : "")}
+        ${tile("Energía hoy", hoyD.energia, hoyD.energia ? "/ 5" : "")}
+      </div>
+      <div class="salud-graficos">
+        <div>
+          <p class="subtitulo">Sueño · últimos 14 días${mSueno != null ? ` · media semanal ${textoHoras(mSueno)}` : ""}</p>
+          ${graficoSalud({ id: "sueno", dias, tipo: "barras", max: maxSueno, marcas: [0, maxSueno / 2, maxSueno], referencia: { valor: 8, texto: "8 h" },
+              series: [{ nombre: "Sueño", color: "var(--salud)", valores: sueno }],
+              formato: { eje: v => `${v} h`, valor: textoHoras } })}
+        </div>
+        <div>
+          <p class="subtitulo">${usaPasos ? "Pasos" : "Ejercicio"} · últimos 14 días${mAct != null ? ` · media semanal ${usaPasos ? fmtNumero.format(mAct) : Math.round(mAct) + " min"}` : ""}</p>
+          ${graficoSalud({ id: "actividad", dias, tipo: "barras", max: maxAct, marcas: [0, maxAct / 2, maxAct],
+              series: [{ nombre: usaPasos ? "Pasos" : "Ejercicio", color: "#199e70", valores: actividad }],
+              formato: usaPasos ? { eje: v => v >= 1000 ? `${String(Math.round(v / 100) / 10).replace(".", ",")} mil` : fmtNumero.format(v), valor: v => `${fmtNumero.format(v)} pasos` }
+                                : { eje: v => `${fmtNumero.format(v)}′`, valor: v => `${v} min` } })}
+        </div>
+        <div>
+          <p class="subtitulo">Ánimo y energía · últimos 14 días${mAnimo != null || mEnergia != null ? ` · media semanal ${[mAnimo, mEnergia].map(v => v == null ? "—" : v.toFixed(1).replace(".", ",")).join(" y ")}` : ""}</p>
+          ${graficoSalud({ id: "animo", dias, tipo: "lineas", max: 5, marcas: [1, 3, 5],
+              series: [{ nombre: "Ánimo", color: COLOR_ANIMO, valores: animo }, { nombre: "Energía", color: COLOR_ENERGIA, valores: energia }],
+              formato: { eje: v => String(v), valor: v => `${v} / 5` } })}
+        </div>
+      </div>`;
+  }
+
+  function cargarDiaSalud(fecha) {
+    const form = document.getElementById("salud-form"), d = leerSalud()[fecha] || {};
+    form.sueno.value = d.sueno != null ? String(Math.round(d.sueno * 100) / 100).replace(".", ",") : "";
+    form.min.value = d.min ?? "";
+    form.pasos.value = d.pasos ?? "";
+    for (const campo of ["animo", "energia"]) for (const r of form[campo]) r.checked = +r.value === d[campo];
+    document.getElementById("salud-borrar").hidden = !leerSalud()[fecha];
+    document.getElementById("salud-form-titulo").textContent = leerSalud()[fecha] ? "Editar el día" : "Apuntar el día";
+  }
+
+  function abrirSalud(fecha = deFecha(new Date())) {
+    const form = document.getElementById("salud-form");
+    form.fecha.value = fecha;
+    document.getElementById("salud-error").textContent = "";
+    cargarDiaSalud(fecha);
+    document.getElementById("salud-dialogo").showModal();
+    form.sueno.focus();
+  }
+
+  const formSalud = document.getElementById("salud-form");
+  formSalud.fecha.addEventListener("change", e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) cargarDiaSalud(e.target.value); });
+  // Tocar otra vez una nota del 1 al 5 la quita.
+  let estabaMarcado = false;
+  formSalud.addEventListener("pointerdown", e => { const r = e.target.closest(".escala label")?.querySelector("input"); estabaMarcado = !!r?.checked; });
+  formSalud.addEventListener("click", e => {
+    const r = e.target.closest(".escala label")?.querySelector("input");
+    if (r && estabaMarcado && e.target === r) { r.checked = false; estabaMarcado = false; }
+  });
+
+  formSalud.addEventListener("submit", e => {
+    e.preventDefault();
+    const form = e.target, error = document.getElementById("salud-error"), fecha = form.fecha.value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { error.textContent = "Elige el día."; form.fecha.focus(); return; }
+    const sueno = leerHoras(form.sueno.value), minutos = leerEntero(form.min.value), pasos = leerEntero(form.pasos.value);
+    if (Number.isNaN(sueno) || sueno > 24) { error.textContent = "Las horas no se entienden. Escríbelas así: 7,5 o 7:30"; form.sueno.focus(); return; }
+    if (Number.isNaN(minutos) || minutos > 1440) { error.textContent = "Los minutos de ejercicio deben ser un número, por ejemplo 30."; form.min.focus(); return; }
+    if (Number.isNaN(pasos) || pasos > 200000) { error.textContent = "Los pasos deben ser un número, por ejemplo 8000."; form.pasos.focus(); return; }
+    const animo = +(form.querySelector("input[name=animo]:checked")?.value || 0) || null;
+    const energia = +(form.querySelector("input[name=energia]:checked")?.value || 0) || null;
+    const dia = {};
+    if (sueno != null) dia.sueno = Math.round(sueno * 100) / 100;
+    if (minutos != null) dia.min = minutos;
+    if (pasos != null) dia.pasos = pasos;
+    if (animo) dia.animo = animo;
+    if (energia) dia.energia = energia;
+    if (!Object.keys(dia).length) { error.textContent = "Apunta al menos un dato."; form.sueno.focus(); return; }
+    const datos = leerSalud();
+    datos[fecha] = dia;
+    guardarSalud(datos);
+    document.getElementById("salud-dialogo").close();
+    pintarSalud();
+    avisar(`Guardado: ${fecha === deFecha(new Date()) ? "hoy" : fmtFecha.format(aFecha(fecha))}.`);
+  });
+
+  document.getElementById("salud-cancelar").addEventListener("click", () => document.getElementById("salud-dialogo").close());
+
+  document.getElementById("salud-borrar").addEventListener("click", () => {
+    const antes = leerSalud(), fecha = formSalud.fecha.value, despues = { ...antes };
+    delete despues[fecha];
+    guardarSalud(despues);
+    document.getElementById("salud-dialogo").close();
+    pintarSalud();
+    avisar(`Día ${fmtFecha.format(aFecha(fecha))} borrado.`, () => { guardarSalud(antes); pintarSalud(); });
+  });
+
+  const tarjetaSalud = document.getElementById("salud");
+  tarjetaSalud.addEventListener("click", e => {
+    if (e.target.closest("[data-anadir], #salud-anadir")) return abrirSalud();
+    const zona = e.target.closest(".zona[data-grafico]");
+    if (zona) return abrirSalud(deFecha(graficosSalud[zona.dataset.grafico].dias[+zona.dataset.i]));
+  });
+  tarjetaSalud.addEventListener("pointerover", e => {
+    const zona = e.target.closest(".zona[data-grafico]");
+    tarjetaSalud.querySelectorAll(".tooltip").forEach(t => { if (!zona || !zona.closest(".grafico").contains(t)) t.hidden = true; });
+    if (!zona) return;
+    const g = graficosSalud[zona.dataset.grafico], i = +zona.dataset.i, tip = zona.closest(".grafico").querySelector(".tooltip");
+    tip.innerHTML = `<b>${mayus(fmtDiaLargo.format(g.dias[i]))}</b>` + g.series.map(s =>
+      `<span>${g.series.length > 1 ? `<i style="background:${s.color}"></i>` : ""}${s.nombre}: ${s.valores[i] == null ? "sin dato" : g.formato.valor(s.valores[i])}</span>`).join("<br>");
+    const caja = zona.getBoundingClientRect(), padre = tip.parentElement.getBoundingClientRect();
+    tip.style.left = `${Math.min(Math.max(caja.left + caja.width / 2 - padre.left, 80), padre.width - 80)}px`;
+    tip.style.top = `${caja.top - padre.top + 4}px`;
+    tip.hidden = false;
+  });
+  tarjetaSalud.addEventListener("pointerleave", () => tarjetaSalud.querySelectorAll(".tooltip").forEach(t => t.hidden = true));
+
+  pintarSalud();
+
+  /* ---------- Suscripciones ---------- */
+  const CLAVE_SUBS = "panel.suscripciones";
+  const TEXTO_CADA = { 1: "cada mes", 3: "cada 3 meses", 6: "cada 6 meses", 12: "cada año" };
+  let subsEditando = null;
+  const leerSubs = () => almacen.leer(CLAVE_SUBS) || [];
+  const guardarSubs = l => {
+    if (!almacen.guardar(CLAVE_SUBS, l)) avisar("Este navegador no deja guardar: los cambios se perderán al cerrar.");
+    setTimeout(() => { pintarDinero(); pintarHucha(); });   // los gastos fijos cuentan en «Dinero del mes» y en la hucha
+  };
+
+  // Próximo cobro a partir de hoy: avanza solo, respetando el día del mes original.
+  function proximoCobro(s, hoy = inicioDia(new Date())) {
+    const base = aFecha(s.fecha), dia = s.dia || base.getDate();
+    for (let k = 0; k < 1200; k++) {
+      const mes = base.getMonth() + k * s.cada;
+      const ultimo = new Date(base.getFullYear(), mes + 1, 0).getDate();
+      const d = new Date(base.getFullYear(), mes, Math.min(dia, ultimo));
+      if (d >= hoy) return d;
+    }
+    return base;
+  }
+
+  function pintarSubs() {
+    const cuerpo = document.getElementById("subs-cuerpo");
+    const lista = leerSubs();
+    document.getElementById("subs-anadir").hidden = !lista.length;
+
+    if (!lista.length) {
+      cuerpo.innerHTML = `
+        <div class="vacio">
+          <p>Apunta lo que pagas de forma periódica o tienes domiciliado (alquiler, luz, seguros, gimnasio, plataformas…) y verás cuánto te cuesta al mes y al año.</p>
+          <div><button class="boton" data-anadir>Añadir el primero</button></div>
+        </div>`;
+      return;
+    }
+
+    const hoy = inicioDia(new Date());
+    const datos = lista.map(s => {
+      const prox = proximoCobro(s, hoy);
+      return { ...s, prox, dias: Math.round((prox - hoy) / DIA_MS), alMes: s.importe / s.cada };
+    }).sort((a, b) => a.prox - b.prox);
+    const alMes = datos.reduce((t, s) => t + s.alMes, 0);
+    const proximos30 = datos.filter(s => s.dias <= 30).reduce((t, s) => t + s.importe, 0);
+
+    // De más caro a más barato (por lo que cuesta al mes); se ven los 5 primeros y el resto va en un desplegable.
+    const VISIBLES = 5;
+    const porCoste = [...datos].sort((a, b) => b.alMes - a.alMes);
+    const desplegable = (items, pintar, clase) => plegable(`subs-${clase}`, items, pintar, clase, "", VISIBLES);
+
+    const fila = s => {
+      const cuando = s.dias === 0 ? "Se cobra hoy" : s.dias === 1 ? "Se cobra mañana" : `Se cobra en ${s.dias} días`;
+      return `
+        <li class="venc sin-check${s.dias <= 7 ? " pronto-subs" : ""}">
+          <div class="venc-fecha" title="${fmtFecha.format(s.prox)}"><span class="d">${s.prox.getDate()}</span><span class="m">${fmtMesCorto.format(s.prox).replace(".", "")}</span></div>
+          <button class="venc-info" data-editar="${s.id}" aria-label="Editar ${esc(s.nombre)}">
+            <span class="titulo">${esc(s.nombre)}</span><span class="sub">${cuando} · ${TEXTO_CADA[s.cada]}</span>
+          </button>
+          <span class="venc-importe">${euros(s.importe)}</span>
+        </li>`;
+    };
+
+    const maxMes = porCoste[0].alMes || 1;
+    const barra = s => `
+        <li class="cat" title="${esc(s.nombre)}: ${euros(s.alMes)} al mes">
+          <span>${esc(s.nombre)}<span class="pct">${Math.round((s.alMes / alMes) * 100)} %</span></span><span>${euros(s.alMes)}</span>
+          <span class="barra"><span style="width:${(s.alMes / maxMes) * 100}%"></span></span>
+        </li>`;
+    const barras = datos.length > 1 ? `
+      <p class="subtitulo">Lo que más te cuesta (al mes)</p>
+      ${desplegable(porCoste, barra, "cats")}` : "";
+
+    cuerpo.innerHTML = `
+      <div class="cifras">
+        <div class="cifra"><div class="et">Al mes</div><div class="val">${euros(alMes)}</div></div>
+        <div class="cifra"><div class="et">Al año</div><div class="val">${euros(alMes * 12)}</div></div>
+      </div>
+      <p class="subtitulo">De más caro a más barato${proximos30 ? ` · ${euros(proximos30)} se cobran en 30 días` : ""}</p>
+      ${desplegable(porCoste, fila, "lista")}
+      ${barras}`;
+  }
+
+  function abrirSubs(id) {
+    const form = document.getElementById("subs-form");
+    const s = id ? leerSubs().find(x => x.id === id) : null;
+    subsEditando = s ? s.id : null;
+    document.getElementById("subs-form-titulo").textContent = s ? "Editar gasto fijo" : "Añadir gasto fijo";
+    document.getElementById("subs-borrar").hidden = !s;
+    document.getElementById("subs-error").textContent = "";
+    form.nombre.value = s?.nombre ?? "";
+    form.importe.value = s ? s.importe.toFixed(2).replace(".", ",") : "";
+    form.cada.value = String(s?.cada ?? 1);
+    form.fecha.value = s ? deFecha(proximoCobro(s)) : deFecha(new Date());
+    document.getElementById("subs-dialogo").showModal();
+    form.nombre.focus();
+  }
+
+  document.getElementById("subs-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const form = e.target, error = document.getElementById("subs-error");
+    const nombre = form.nombre.value.trim(), importe = leerImporte(form.importe.value), fecha = form.fecha.value;
+    if (!nombre) { error.textContent = "Escribe qué es."; form.nombre.focus(); return; }
+    if (!importe) { error.textContent = Number.isNaN(importe) ? "El importe no se entiende. Escríbelo así: 12,99" : "Escribe el importe."; form.importe.focus(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { error.textContent = "Elige la fecha del próximo cobro."; form.fecha.focus(); return; }
+    const lista = leerSubs();
+    const original = lista.find(x => x.id === subsEditando);
+    // Si no se ha tocado la fecha, se conserva el día original (p. ej. el 31 aunque este mes se cobre el 30).
+    const mismaFecha = original && fecha === deFecha(proximoCobro(original));
+    const datos = { nombre, importe, cada: +form.cada.value, fecha, dia: mismaFecha ? (original.dia || aFecha(original.fecha).getDate()) : aFecha(fecha).getDate() };
+    // «desde»: primer cobro que cuenta en «Dinero del mes». Al editar se conserva, para no borrar meses pasados.
+    datos.desde = original ? (original.desde || original.fecha) : fecha;
+    if (fecha < datos.desde) datos.desde = fecha;
+    if (subsEditando) {
+      const i = lista.findIndex(x => x.id === subsEditando);
+      if (i >= 0) lista[i] = { id: subsEditando, ...datos };
+    } else lista.push({ id: nuevoId(), ...datos });
+    guardarSubs(lista);
+    document.getElementById("subs-dialogo").close();
+    pintarSubs();
+    avisar(subsEditando ? "Cambios guardados." : `«${nombre}» añadido.`);
+  });
+
+  document.getElementById("subs-cancelar").addEventListener("click", () => document.getElementById("subs-dialogo").close());
+
+  document.getElementById("subs-borrar").addEventListener("click", () => {
+    const antes = leerSubs(), s = antes.find(x => x.id === subsEditando);
+    guardarSubs(antes.filter(x => x.id !== subsEditando));
+    document.getElementById("subs-dialogo").close();
+    pintarSubs();
+    avisar(`«${s?.nombre}» borrado.`, () => { guardarSubs(antes); pintarSubs(); });
+  });
+
+  document.getElementById("suscripciones").addEventListener("click", e => {
+    if (e.target.closest("[data-anadir], #subs-anadir")) return abrirSubs();
+    const editar = e.target.closest("[data-editar]");
+    if (editar) return abrirSubs(editar.dataset.editar);
+  });
+
+  pintarSubs();
+
+  /* ---------- Hucha ---------- */
+  const CLAVE_HUCHA = "panel.hucha";
+  const COLOR_AHORRO = "#3987e5", COLOR_RETIRADA = "#e66767";   // par divergente validado (azul ↔ rojo)
+  const AYUDA_HUCHA = {
+    meto: "Dinero que entra aparte de tus ingresos (un regalo, una venta…). Tu nómina y demás ingresos ya entran solos.",
+    saco: "Dinero que sale aparte de tus gastos. Tus gastos y gastos fijos ya se restan solos.",
+    inicial: "Lo que ya tenías ahorrado: suma al total, pero no cuenta como ahorro de ese mes."
+  };
+  let huchaAno = new Date().getFullYear(), huchaEditando = null;
+  const leerHucha = () => almacen.leer(CLAVE_HUCHA) || [];
+  const guardarHucha = l => { if (!almacen.guardar(CLAVE_HUCHA, l)) avisar("Este navegador no deja guardar: los cambios se perderán al cerrar."); };
+
+  // Varias huchas: cada movimiento lleva «hucha» (los antiguos, sin ella, son de la «Principal»).
+  const CLAVE_HUCHAS = "panel.huchas";
+  let huchaActiva = "principal";
+  const leerHuchas = () => almacen.leer(CLAVE_HUCHAS) || [{ id: "principal", nombre: "Principal", auto: true }];
+  const guardarHuchas = l => { if (!almacen.guardar(CLAVE_HUCHAS, l)) avisar("Este navegador no deja guardar: los cambios se perderán al cerrar."); };
+  const deHucha = m => m.hucha || "principal";
+  const huchaPorId = id => leerHuchas().find(h => h.id === id);
+  function movsDeHucha(id) {
+    const manual = leerHucha().filter(m => deHucha(m) === id);
+    return { manual, lista: [...manual, ...(huchaPorId(id)?.auto ? movimientosAuto(manual) : [])] };
+  }
+  const totalDe = id => redondear(movsDeHucha(id).lista.filter(m => m.fecha <= deFecha(new Date())).reduce((s, m) => s + signo(m), 0));
+  // Los ajustes guardan la diferencia con su signo (+ o −).
+  const signo = m => (m.tipo === "saco" || m.tipo === "gasto") ? -m.importe : m.importe;
+  const redondear = n => Math.round(n * 100) / 100;
+
+  // Ingresos y gastos de «Dinero del mes» (también los gastos fijos) entran solos en la hucha
+  // cuando llega su fecha, desde el primer movimiento que apuntaste en la hucha.
+  function movimientosAuto(manual) {
+    if (!manual.length) return [];
+    const inicio = manual.reduce((min, m) => m.fecha < min ? m.fecha : min, manual[0].fecha);
+    // Si empezaste de cero ese día, lo que ya se había cobrado ese día está dentro de la cifra que escribiste.
+    const sinEseDia = manual.some(m => m.fecha === inicio && m.excluyeDia);
+    const hoyClave = deFecha(new Date());
+    const vale = f => (sinEseDia ? f > inicio : f >= inicio) && f <= hoyClave;
+    const auto = leerDinero().filter(m => vale(m.fecha)).map(m => ({
+      id: `auto-${m.id}`, tipo: m.tipo, importe: m.importe, fecha: m.fecha, concepto: m.concepto || m.cat, auto: "dinero", ref: m.id
+    }));
+    const d = aFecha(inicio), fin = claveMes(new Date());
+    for (let mes = new Date(d.getFullYear(), d.getMonth(), 1); claveMes(mes) <= fin; mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1)) {
+      for (const c of cobrosFijosDelMes(claveMes(mes))) {
+        if (vale(c.fecha)) auto.push({ id: `auto-${c.id}`, tipo: "gasto", importe: c.importe, fecha: c.fecha, concepto: c.concepto, auto: "fijo", ref: c.fijoId });
+      }
+    }
+    return auto;
+  }
+
+  function mesesHucha(lista, ano) {
+    const hoyClave = claveMes(new Date());
+    const inicioAno = redondear(lista.filter(m => m.fecha < `${ano}-01-01`).reduce((s, m) => s + signo(m), 0));
+    let total = inicioAno;
+    return {
+      inicioAno,
+      meses: Array.from({ length: 12 }, (_, i) => {
+        const clave = `${ano}-${String(i + 1).padStart(2, "0")}`;
+        const delMes = lista.filter(m => m.fecha.startsWith(clave));
+        const metido = redondear(delMes.filter(m => m.tipo === "meto").reduce((s, m) => s + m.importe, 0));
+        const sacado = redondear(delMes.filter(m => m.tipo === "saco").reduce((s, m) => s + m.importe, 0));
+        const inicial = redondear(delMes.filter(m => m.tipo === "inicial").reduce((s, m) => s + m.importe, 0));
+        const ingresos = redondear(delMes.filter(m => m.tipo === "ingreso").reduce((s, m) => s + m.importe, 0));
+        const gastos = redondear(delMes.filter(m => m.tipo === "gasto").reduce((s, m) => s + m.importe, 0));
+        const ajustes = redondear(delMes.filter(m => m.tipo === "ajuste").reduce((s, m) => s + m.importe, 0));
+        const neto = redondear(metido - sacado + ingresos - gastos);
+        total = redondear(total + neto + inicial + ajustes);
+        return { d: new Date(ano, i, 1), clave, metido, sacado, inicial, ajustes, ingresos, gastos, neto, total, futuro: clave > hoyClave };
+      })
+    };
+  }
+
+  function graficosHucha(meses) {
+    const W = 340, H = 160, izq = 50, abajo = 20, arriba = 8;
+    const alto = H - abajo - arriba, ancho = W - izq, paso = ancho / 12;
+    const etiqueta = v => `${v < 0 ? "−" : ""}${fmtEurosRedondo.format(Math.abs(v))} €`;
+    const zonas = (dibujo, id) => meses.map((m, i) => {
+      const x0 = izq + i * paso, cx = x0 + paso / 2, actual = m.clave === claveMes(new Date());
+      return `<g class="zona" data-hucha="${id}" data-i="${i}">
+        <rect class="fondo" x="${x0 + 1}" y="${arriba}" width="${paso - 2}" height="${alto + abajo}" rx="4" fill="transparent"/>
+        ${dibujo(m, cx)}
+        <text x="${cx}" y="${H - 5}" text-anchor="middle" font-size="10" fill="${actual ? "#e6edf3" : "#898781"}" font-weight="${actual ? 600 : 400}">${fmtMesCorto.format(m.d).replace(".", "").slice(0, 3)}</text></g>`;
+    }).join("");
+    const lineasEje = (marcas, y) => marcas.map(v => `<line x1="${izq}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "#383835" : "#2c2c2a"}" stroke-width="1"/>
+      <text x="${izq - 6}" y="${y(v) + 3.5}" text-anchor="end" font-size="10" fill="#898781">${etiqueta(v)}</text>`).join("");
+
+    // 1) Ahorrado cada mes: barras hacia arriba (ahorro) o hacia abajo (sacas más de lo que metes).
+    const pasados = meses.filter(m => !m.futuro);
+    const maxPos = maximoBonito(Math.max(0, ...pasados.map(m => m.neto)));
+    const hayNeg = pasados.some(m => m.neto < 0);
+    const maxNeg = hayNeg ? maximoBonito(Math.max(...pasados.map(m => -m.neto))) : 0;
+    const y1 = v => arriba + ((maxPos - v) / (maxPos + maxNeg)) * alto;
+    const bw = Math.min(14, paso - 8);
+    const barras = zonas((m, cx) => {
+      if (m.futuro || !m.neto) return "";
+      if (m.neto > 0) return `<path d="${barraRedondeada(cx - bw / 2, y1(m.neto), bw, y1(0) - y1(m.neto), 3)}" fill="${COLOR_AHORRO}"/>`;
+      const h = y1(m.neto) - y1(0), r = Math.min(3, h, bw / 2), x = cx - bw / 2, y = y1(0);
+      return `<path d="M${x},${y}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + bw - r}Q${x + bw},${y + h} ${x + bw},${y + h - r}V${y}Z" fill="${COLOR_RETIRADA}"/>`;
+    }, "barras");
+    const marcas1 = hayNeg ? [-maxNeg, 0, maxPos] : [0, maxPos / 2, maxPos];
+
+    // 2) Total en la hucha a final de cada mes.
+    const maxTot = maximoBonito(Math.max(0, ...pasados.map(m => m.total)));
+    const minTot = Math.min(0, ...pasados.map(m => m.total));
+    const y2 = v => arriba + alto - ((v - minTot) / (maxTot - minTot || 1)) * alto;
+    const puntos = meses.map((m, i) => (m.futuro || m.antes) ? null : [izq + i * paso + paso / 2, y2(m.total)]).filter(Boolean);
+    const linea = puntos.length ? `<path d="${puntos.map((p, i) => `${i ? "L" : "M"}${p[0]},${p[1]}`).join("")}" fill="none" stroke="var(--hucha)" stroke-width="2" stroke-linejoin="round" pointer-events="none"/>
+      ${puntos.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--hucha)" stroke="var(--tarjeta)" stroke-width="2" pointer-events="none"/>`).join("")}` : "";
+
+    graficosHucha.meses = meses;
+    const resumen = pasados.map(m => `${mayus(fmtMesSolo.format(m.d))}: ahorrado ${euros(m.neto)}, total ${euros(m.total)}`).join(". ");
+    return `
+      <div>
+        <p class="subtitulo">Ahorrado cada mes</p>
+        <div class="leyenda"><span><i style="background:${COLOR_AHORRO}"></i>Ahorras</span><span><i style="background:${COLOR_RETIRADA}"></i>Gastas más de lo que entra</span></div>
+        <div class="grafico"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(resumen)}">${lineasEje(marcas1, y1)}${barras}</svg><div class="tooltip" hidden></div></div>
+      </div>
+      <div>
+        <p class="subtitulo">Total en la hucha</p>
+        <div class="grafico"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(resumen)}">${lineasEje([minTot, (maxTot + minTot) / 2, maxTot].filter((v, i, a) => a.indexOf(v) === i), y2)}${zonas(() => "", "linea")}${linea}</svg><div class="tooltip" hidden></div></div>
+      </div>`;
+  }
+
+  function pintarHucha() {
+    const cuerpo = document.getElementById("hucha-cuerpo");
+    const huchas = leerHuchas();
+    if (!huchas.some(x => x.id === huchaActiva)) huchaActiva = huchas[0].id;
+    const h = huchas.find(x => x.id === huchaActiva);
+    const { manual, lista } = movsDeHucha(h.id);
+    document.getElementById("hucha-anadir").hidden = !manual.length;
+
+    // Pestañas con cada hucha y su total, y botón para crear otra.
+    const totales = Object.fromEntries(huchas.map(x => [x.id, totalDe(x.id)]));
+    const pestanas = `
+      <div class="huchas-tabs" role="tablist" aria-label="Tus huchas">
+        ${huchas.map(x => `<button class="hucha-tab${x.id === h.id ? " activa" : ""}" role="tab" aria-selected="${x.id === h.id}" data-hucha-tab="${x.id}">${esc(x.nombre)}<span>${euros(totales[x.id])}</span></button>`).join("")}
+        <button class="hucha-tab nueva" data-hucha-nueva>+ Nueva hucha</button>
+      </div>
+      ${huchas.length > 1 ? `<p class="total-todas">Total en todas tus huchas: <b>${euros(redondear(Object.values(totales).reduce((a, b) => a + b, 0)))}</b></p>` : ""}
+      <div class="hucha-titulo">
+        <span>${esc(h.nombre)}${h.auto ? ` <span class="etiqueta">recibe «Dinero del mes»</span>` : ""}</span>
+        <button class="ver-mas" style="padding:0" data-hucha-editar>Editar hucha</button>
+      </div>`;
+
+    if (!manual.length) {
+      cuerpo.innerHTML = `${pestanas}
+        <div class="vacio">
+          <p>${h.auto
+            ? "Empieza apuntando lo que ya tienes ahorrado. A partir de esa fecha, tus ingresos y gastos de «Dinero del mes» (también los gastos fijos) se sumarán y restarán solos cuando llegue su fecha."
+            : `«${esc(h.nombre)}» está vacía. Apunta lo que ya tienes para esto o mete dinero cuando quieras.`}</p>
+          <div class="acciones" style="justify-content:center">
+            <button class="boton" data-anadir-inicial>Empezar con lo que ya tengo</button>
+            ${h.auto ? "" : `<button class="boton" data-anadir-meto>Meter dinero</button>`}
+          </div>
+        </div>`;
+      return;
+    }
+
+    const totalAhora = totales[h.id];
+    // Meta opcional: cuánto llevas y cuánto te falta (y cuánto al mes si tiene fecha).
+    let meta = "";
+    if (h.meta) {
+      const pct = Math.max(0, Math.min(100, Math.round((totalAhora / h.meta) * 100)));
+      const falta = redondear(h.meta - totalAhora);
+      let ritmo = "";
+      if (h.metaFecha && falta > 0) {
+        const fin = aFecha(h.metaFecha), hoy = new Date();
+        const meses = (fin.getFullYear() - hoy.getFullYear()) * 12 + fin.getMonth() - hoy.getMonth();
+        ritmo = meses > 0 ? ` · para el ${fmtFecha.format(fin)}: unos ${euros(redondear(falta / meses))} al mes` : ` · la fecha (${fmtFecha.format(fin)}) ya ha llegado`;
+      }
+      meta = `<div class="progreso" style="margin-bottom:10px">
+        <div class="texto">Meta: <b>${euros(h.meta)}</b> · llevas el ${pct} %${falta > 0 ? ` · te faltan ${euros(falta)}` : " · ¡Meta conseguida!"}${ritmo}</div>
+        <div class="pista"><span style="width:${pct}%"></span></div>
+      </div>`;
+    }
+    const { inicioAno, meses } = mesesHucha(lista, huchaAno);
+    const esteAno = huchaAno === new Date().getFullYear();
+    const pasados = meses.filter(m => !m.futuro);
+    const ingresosAno = redondear(meses.reduce((s, m) => s + m.ingresos, 0));
+    const gastosAno = redondear(meses.reduce((s, m) => s + m.gastos, 0));
+    const metidoAno = redondear(meses.reduce((s, m) => s + m.metido, 0));
+    const sacadoAno = redondear(meses.reduce((s, m) => s + m.sacado, 0));
+    const inicialAno = redondear(meses.reduce((s, m) => s + m.inicial, 0));
+    const ajustesAno = redondear(meses.reduce((s, m) => s + m.ajustes, 0));
+    const netoAno = redondear(metidoAno - sacadoAno + ingresosAno - gastosAno);
+    const finAno = pasados.length ? pasados[pasados.length - 1].total : inicioAno;
+    // La media cuenta solo los meses desde que empezaste la hucha.
+    const mesInicio = claveMes(aFecha(manual.reduce((min, m) => m.fecha < min ? m.fecha : min, manual[0].fecha)));
+    const mesesConDatos = pasados.filter(m => m.clave >= mesInicio).length || 1;
+    meses.forEach(m => { m.antes = m.clave < mesInicio; });   // la línea del total empieza cuando empezaste la hucha
+    const esteMes = meses.find(m => m.clave === claveMes(new Date()));
+
+    const fila = (texto, valor, clase = "") => `<li><span>${texto}</span><span class="num ${clase}">${valor}</span></li>`;
+    const conSigno = v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${euros(Math.abs(v))}`;
+    const balance = `<ul class="balance">
+      ${fila(`Al empezar ${huchaAno}`, euros(inicioAno))}
+      ${h.auto ? fila("Ingresos (Dinero del mes)", conSigno(ingresosAno), ingresosAno ? "pos" : "") : ""}
+      ${h.auto ? fila("Gastos y cobros fijos", gastosAno ? `−${euros(gastosAno)}` : euros(0), gastosAno ? "neg" : "") : ""}
+      ${metidoAno || !h.auto ? fila(h.auto ? "Has metido aparte" : "Has metido", conSigno(metidoAno), metidoAno ? "pos" : "") : ""}
+      ${sacadoAno || !h.auto ? fila(h.auto ? "Has sacado aparte" : "Has sacado", sacadoAno ? `−${euros(sacadoAno)}` : euros(0), sacadoAno ? "neg" : "") : ""}
+      ${inicialAno ? fila("Ahorros que ya tenías (apuntados)", conSigno(inicialAno)) : ""}
+      ${ajustesAno ? fila("Ajustes del total", conSigno(ajustesAno)) : ""}
+      ${fila("Ahorro neto del año", conSigno(netoAno), netoAno > 0 ? "pos" : netoAno < 0 ? "neg" : "")}
+      ${fila(`Media al mes (${plural(mesesConDatos, "mes", "meses")})`, conSigno(redondear(netoAno / mesesConDatos)))}
+      ${fila(esteAno ? "Tienes ahora" : `Al acabar ${huchaAno}`, euros(finAno))}
+    </ul>`;
+
+    const movs = [...lista].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));
+    const filaMov = m => {
+      const resta = m.tipo === "saco" || m.tipo === "gasto" || (m.tipo === "ajuste" && m.importe < 0);
+      const abrir = m.auto === "dinero" ? `data-editar-dinero="${m.ref}"` : m.auto === "fijo" ? `data-editar-fijo="${m.ref}"`
+        : m.tipo === "ajuste" ? `data-ver-ajuste="${m.id}"` : `data-editar="${m.id}"`;
+      const etiqueta = m.auto === "fijo" ? "gasto fijo" : m.auto ? "Dinero del mes" : m.traspaso ? "traspaso" : m.tipo === "inicial" ? "ya lo tenía" : m.tipo === "ajuste" ? "ajuste" : "";
+      const titulo = m.concepto || (m.tipo === "meto" ? "Meto" : m.tipo === "saco" ? "Saco" : m.tipo === "ajuste" ? "Ajuste del total" : "Lo que ya tenía");
+      return `
+      <li class="mov" ${abrir} tabindex="0" role="button" aria-label="Ver ${esc(titulo)}">
+        <span><span class="titulo">${esc(titulo)}</span><br>
+        <span class="sub">${esc(fmtFecha.format(aFecha(m.fecha)))}${etiqueta ? ` · <span class="etiqueta">${etiqueta}</span>` : ""}</span></span>
+        <span class="imp ${resta ? "" : "ingreso"}">${resta ? "−" : "+"}${euros(Math.abs(m.importe))}</span>
+      </li>`;
+    };
+    const listaMovs = plegable("hucha-movs", movs, filaMov, "lista", "gap:0");
+
+    cuerpo.innerHTML = `${pestanas}
+      <div class="hucha-total"><span class="et">${huchas.length > 1 ? `En «${esc(h.nombre)}»` : "Tienes ahorrado"}</span><span class="val">${euros(totalAhora)}</span></div>
+      ${meta}
+      <div class="acciones" style="justify-content:flex-end; margin:-2px 0 10px">
+        <button class="boton" data-ajustar>Ajustar total</button>
+        <button class="boton peligro" data-reiniciar>Empezar de cero</button>
+      </div>
+      ${esteMes ? `<div class="cifras" style="margin-bottom:10px">
+        <div class="cifra"><div class="et">Ahorrado este mes</div><div class="val">${conSigno(esteMes.neto)}</div></div>
+        <div class="cifra"><div class="et">Ahorrado en ${huchaAno}</div><div class="val">${conSigno(netoAno)}</div></div>
+      </div>` : ""}
+      <div class="cabecera" style="margin-bottom:4px">
+        <div class="mes-nav" style="margin-left:0">
+          <button class="flecha" data-ano-mover="-1" aria-label="Año anterior">‹</button>
+          <span style="min-width:5em">${huchaAno}</span>
+          <button class="flecha" data-ano-mover="1" aria-label="Año siguiente">›</button>
+        </div>
+      </div>
+      <div class="dinero-cols">
+        ${graficosHucha(meses)}
+        <div>
+          <p class="subtitulo">Balance de ${huchaAno}</p>
+          ${balance}
+        </div>
+        <div>
+          <p class="subtitulo">Movimientos</p>
+          ${listaMovs}
+        </div>
+      </div>`;
+  }
+
+  // Hucha del movimiento que se está editando (o la que tienes abierta, si es nuevo).
+  let huchaDelFormulario = "principal";
+  function ayudaHucha(tipo) {
+    if (tipo === "inicial") return AYUDA_HUCHA.inicial;
+    if (huchaPorId(huchaDelFormulario)?.auto) return AYUDA_HUCHA[tipo];
+    return tipo === "meto" ? "Dinero que metes en esta hucha." : "Dinero que sacas de esta hucha.";
+  }
+  // Traspaso opcional: «Meto» puede salir de otra hucha y «Saco» puede ir a otra.
+  function pintarTraspaso(tipo, elegida = "") {
+    const form = document.getElementById("hucha-form"), otras = leerHuchas().filter(x => x.id !== huchaDelFormulario);
+    const fila = document.getElementById("hucha-traspaso-fila");
+    fila.hidden = !otras.length || tipo === "inicial";
+    document.getElementById("hucha-traspaso-texto").textContent = tipo === "saco" ? "¿Va a otra hucha?" : "¿Sale de otra hucha?";
+    form.traspaso.innerHTML = `<option value="">${tipo === "saco" ? "No, sale fuera" : "No, viene de fuera"}</option>` +
+      otras.map(x => `<option value="${x.id}"${x.id === elegida ? " selected" : ""}>${tipo === "saco" ? "Sí, a" : "Sí, de"} «${esc(x.nombre)}»</option>`).join("");
+  }
+
+  function abrirHucha(id, tipo) {
+    const form = document.getElementById("hucha-form");
+    const lista = leerHucha(), m = id ? lista.find(x => x.id === id) : null;
+    huchaEditando = m ? m.id : null;
+    huchaDelFormulario = m ? deHucha(m) : huchaActiva;
+    const pareja = m?.traspaso ? lista.find(x => x.traspaso === m.traspaso && x.id !== m.id) : null;
+    document.getElementById("hucha-form-titulo").textContent = m ? "Editar movimiento de la hucha" : `Apuntar en «${huchaPorId(huchaDelFormulario)?.nombre ?? "la hucha"}»`;
+    document.getElementById("hucha-borrar").hidden = !m;
+    document.getElementById("hucha-error").textContent = "";
+    form.tipo.value = m?.tipo ?? tipo ?? "meto";
+    document.getElementById("hucha-ayuda").textContent = ayudaHucha(form.tipo.value);
+    pintarTraspaso(form.tipo.value, pareja ? deHucha(pareja) : "");
+    form.importe.value = m ? m.importe.toFixed(2).replace(".", ",") : "";
+    form.fecha.value = m?.fecha ?? deFecha(new Date());
+    form.concepto.value = m?.concepto ?? (tipo === "inicial" ? "Lo que ya tenía ahorrado" : "");
+    document.getElementById("hucha-dialogo").showModal();
+    form.importe.focus();
+  }
+
+  const formHucha = document.getElementById("hucha-form");
+  formHucha.addEventListener("change", e => {
+    if (e.target.name !== "tipo") return;
+    document.getElementById("hucha-ayuda").textContent = ayudaHucha(e.target.value);
+    pintarTraspaso(e.target.value, formHucha.traspaso.value);
+  });
+  formHucha.addEventListener("submit", e => {
+    e.preventDefault();
+    const form = e.target, error = document.getElementById("hucha-error");
+    const importe = leerImporte(form.importe.value), fecha = form.fecha.value;
+    if (!importe) { error.textContent = Number.isNaN(importe) ? "El importe no se entiende. Escríbelo así: 150,00" : "Escribe el importe."; form.importe.focus(); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { error.textContent = "Elige una fecha."; form.fecha.focus(); return; }
+    const datos = { tipo: form.tipo.value, importe, fecha, hucha: huchaDelFormulario };
+    const concepto = form.concepto.value.trim();
+    if (concepto) datos.concepto = concepto;
+
+    const antes = leerHucha(), original = antes.find(x => x.id === huchaEditando);
+    // Se quita la pareja del traspaso anterior (si la había) y se vuelve a crear si hace falta.
+    let lista = antes.filter(x => !(original?.traspaso && x.traspaso === original.traspaso && x.id !== original.id));
+    const otra = (datos.tipo === "meto" || datos.tipo === "saco") && !form.querySelector("#hucha-traspaso-fila").hidden ? form.traspaso.value : "";
+    const mov = { id: huchaEditando || nuevoId(), ...datos };
+    if (otra) {
+      mov.traspaso = original?.traspaso || nuevoId();
+      const nombreAqui = huchaPorId(huchaDelFormulario)?.nombre ?? "", nombreOtra = huchaPorId(otra)?.nombre ?? "";
+      if (!concepto) mov.concepto = datos.tipo === "meto" ? `Traspaso desde «${nombreOtra}»` : `Traspaso a «${nombreOtra}»`;
+      lista.push({ id: nuevoId(), tipo: datos.tipo === "meto" ? "saco" : "meto", importe, fecha, hucha: otra, traspaso: mov.traspaso,
+        concepto: datos.tipo === "meto" ? `Traspaso a «${nombreAqui}»` : `Traspaso desde «${nombreAqui}»` });
+    }
+    if (original) lista = lista.map(x => x.id === original.id ? mov : x); else lista.push(mov);
+    guardarHucha(lista);
+    document.getElementById("hucha-dialogo").close();
+    huchaAno = aFecha(fecha).getFullYear();
+    pintarHucha();
+    const texto = original ? "Cambios guardados." : otra
+      ? `Traspaso de ${euros(importe)} ${datos.tipo === "meto" ? "desde" : "a"} «${huchaPorId(otra)?.nombre}» apuntado.`
+      : `${datos.tipo === "saco" ? "Retirada" : "Ahorro"} de ${euros(importe)} apuntado.`;
+    avisar(texto, original ? null : () => { guardarHucha(antes); pintarHucha(); });
+  });
+  document.getElementById("hucha-cancelar").addEventListener("click", () => document.getElementById("hucha-dialogo").close());
+  document.getElementById("hucha-borrar").addEventListener("click", () => {
+    const antes = leerHucha(), m = antes.find(x => x.id === huchaEditando);
+    // Si es un traspaso, se borra también su pareja en la otra hucha.
+    guardarHucha(antes.filter(x => x.id !== huchaEditando && !(m?.traspaso && x.traspaso === m.traspaso)));
+    document.getElementById("hucha-dialogo").close();
+    pintarHucha();
+    avisar("Movimiento borrado.", () => { guardarHucha(antes); pintarHucha(); });
+  });
+
+  /* Crear, editar o borrar una hucha */
+  let huchaEnEdicion = null;
+  function abrirHuchaConfig(id) {
+    const form = document.getElementById("huchas-form"), h = id ? huchaPorId(id) : null;
+    huchaEnEdicion = h ? h.id : null;
+    document.getElementById("huchas-titulo").textContent = h ? `Editar «${h.nombre}»` : "Nueva hucha";
+    document.getElementById("huchas-error").textContent = "";
+    document.getElementById("huchas-borrar").hidden = !h || leerHuchas().length < 2;
+    form.nombre.value = h?.nombre ?? "";
+    form.meta.value = h?.meta ? h.meta.toFixed(2).replace(".", ",") : "";
+    form.metaFecha.value = h?.metaFecha ?? "";
+    form.auto.checked = !!h?.auto;
+    document.getElementById("huchas-dialogo").showModal();
+    form.nombre.focus();
+  }
+  document.getElementById("huchas-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const form = e.target, error = document.getElementById("huchas-error");
+    const nombre = form.nombre.value.trim(), meta = leerImporte(form.meta.value), metaFecha = form.metaFecha.value;
+    if (!nombre) { error.textContent = "Ponle un nombre."; form.nombre.focus(); return; }
+    const huchas = leerHuchas();
+    if (huchas.some(x => x.id !== huchaEnEdicion && x.nombre.toLowerCase() === nombre.toLowerCase())) { error.textContent = "Ya tienes una hucha con ese nombre."; form.nombre.focus(); return; }
+    if (Number.isNaN(meta)) { error.textContent = "La meta no se entiende. Escríbela así: 3.000"; form.meta.focus(); return; }
+    const datos = { nombre, auto: form.auto.checked };
+    if (meta) datos.meta = meta;
+    if (meta && /^\d{4}-\d{2}-\d{2}$/.test(metaFecha)) datos.metaFecha = metaFecha;
+    if (huchaEnEdicion) guardarHuchas(huchas.map(x => x.id === huchaEnEdicion ? { id: x.id, ...datos } : x));
+    else { const id = nuevoId(); guardarHuchas([...huchas, { id, ...datos }]); huchaActiva = id; }
+    document.getElementById("huchas-dialogo").close();
+    plegablesAbiertos.delete("hucha-movs");
+    pintarHucha();
+    avisar(huchaEnEdicion ? "Hucha guardada." : `Hucha «${nombre}» creada.`);
+  });
+  document.getElementById("huchas-cancelar").addEventListener("click", () => document.getElementById("huchas-dialogo").close());
+  document.getElementById("huchas-borrar").addEventListener("click", () => {
+    const huchasAntes = leerHuchas(), movsAntes = leerHucha(), h = huchaPorId(huchaEnEdicion);
+    // Se borran sus movimientos y también la otra mitad de sus traspasos (ese dinero vuelve a su hucha).
+    const traspasos = new Set(movsAntes.filter(m => deHucha(m) === h.id && m.traspaso).map(m => m.traspaso));
+    guardarHucha(movsAntes.filter(m => deHucha(m) !== h.id && !traspasos.has(m.traspaso)));
+    guardarHuchas(huchasAntes.filter(x => x.id !== h.id));
+    document.getElementById("huchas-dialogo").close();
+    pintarHucha();
+    avisar(`Hucha «${h.nombre}» borrada.`, () => { guardarHuchas(huchasAntes); guardarHucha(movsAntes); huchaActiva = h.id; pintarHucha(); });
+  });
+
+  const tarjetaHucha = document.getElementById("hucha");
+  tarjetaHucha.addEventListener("click", e => {
+    const tab = e.target.closest("[data-hucha-tab]");
+    if (tab) { huchaActiva = tab.dataset.huchaTab; plegablesAbiertos.delete("hucha-movs"); return pintarHucha(); }
+    if (e.target.closest("[data-hucha-nueva]")) return abrirHuchaConfig();
+    if (e.target.closest("[data-hucha-editar]")) return abrirHuchaConfig(huchaActiva);
+    if (e.target.closest("[data-anadir-meto]")) return abrirHucha(null, "meto");
+    if (e.target.closest("[data-anadir-inicial]")) return abrirHucha(null, "inicial");
+    if (e.target.closest("#hucha-anadir")) return abrirHucha();
+    const mover = e.target.closest("[data-ano-mover]");
+    if (mover) { huchaAno += +mover.dataset.anoMover; return pintarHucha(); }
+    const deDinero = e.target.closest("[data-editar-dinero]");
+    if (deDinero) return abrirDinero(deDinero.dataset.editarDinero);
+    const fijo = e.target.closest("[data-editar-fijo]");
+    if (fijo) return abrirSubs(fijo.dataset.editarFijo);
+    const editar = e.target.closest("[data-editar]");
+    if (editar) return abrirHucha(editar.dataset.editar);
+  });
+  tarjetaHucha.addEventListener("keydown", e => {
+    const fila = e.target.closest(".mov");
+    if (!fila || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    if (fila.dataset.editarDinero) abrirDinero(fila.dataset.editarDinero);
+    else if (fila.dataset.editarFijo) abrirSubs(fila.dataset.editarFijo);
+    else if (fila.dataset.editar) abrirHucha(fila.dataset.editar);
+  });
+  tarjetaHucha.addEventListener("pointerover", e => {
+    const zona = e.target.closest(".zona[data-hucha]");
+    tarjetaHucha.querySelectorAll(".tooltip").forEach(t => { if (!zona || !zona.closest(".grafico").contains(t)) t.hidden = true; });
+    if (!zona) return;
+    const m = graficosHucha.meses[+zona.dataset.i], tip = zona.closest(".grafico").querySelector(".tooltip");
+    const lineas = [
+      m.ingresos ? `Ingresos: +${euros(m.ingresos)}` : "", m.gastos ? `Gastos: −${euros(m.gastos)}` : "",
+      m.metido ? `Metido aparte: +${euros(m.metido)}` : "", m.sacado ? `Sacado aparte: −${euros(m.sacado)}` : "",
+      `Ahorrado: ${m.neto < 0 ? "−" : ""}${euros(Math.abs(m.neto))}`, `Total: ${euros(m.total)}`
+    ].filter(Boolean).join("<br>");
+    tip.innerHTML = `<b>${mayus(fmtMesLargo.format(m.d))}</b>${m.futuro ? "Aún no ha llegado" : lineas}`;
+    const caja = zona.getBoundingClientRect(), padre = tip.parentElement.getBoundingClientRect();
+    tip.style.left = `${Math.min(Math.max(caja.left + caja.width / 2 - padre.left, 80), padre.width - 80)}px`;
+    tip.style.top = `${caja.top - padre.top + 4}px`;
+    tip.hidden = false;
+  });
+  tarjetaHucha.addEventListener("pointerleave", () => tarjetaHucha.querySelectorAll(".tooltip").forEach(t => t.hidden = true));
+
+  /* Ajustar el total o empezar de cero */
+  let modoAjuste = null, ajusteVisto = null;
+  const totalHuchaHoy = () => totalDe(huchaActiva);
+
+  function abrirAjuste(modo, id) {
+    modoAjuste = modo; ajusteVisto = id || null;
+    const form = document.getElementById("ajuste-form"), boton = document.getElementById("ajuste-confirmar");
+    const texto = document.getElementById("ajuste-texto");
+    document.getElementById("ajuste-error").textContent = "";
+    form.importe.value = "";
+    document.getElementById("ajuste-campo").hidden = modo === "ver";
+    document.getElementById("ajuste-borrar").hidden = modo !== "ver";
+    boton.hidden = modo === "ver";
+    boton.className = modo === "reiniciar" ? "boton peligro" : "boton principal";
+    if (modo === "ajustar") {
+      document.getElementById("ajuste-titulo").textContent = "Ajustar total";
+      texto.textContent = `Ahora el panel calcula ${euros(totalHuchaHoy())}. Escribe lo que tienes de verdad y apuntaré la diferencia como «ajuste». No cuenta como ahorro del mes y no se borra nada.`;
+      boton.textContent = "Ajustar";
+    } else if (modo === "reiniciar") {
+      const h = huchaPorId(huchaActiva), n = movsDeHucha(huchaActiva).manual.length;
+      document.getElementById("ajuste-titulo").textContent = `Empezar de cero «${h.nombre}»`;
+      texto.textContent = `Se borrará lo apuntado en «${h.nombre}» (${plural(n, "movimiento", "movimientos")}) y empezará hoy con la cantidad que escribas.${h.auto ? " Desde mañana, tus ingresos y gastos se sumarán y restarán solos." : ""} Las demás huchas y «Dinero del mes» no se tocan, y tendrás «Deshacer» por si acaso.`;
+      boton.textContent = "Empezar de cero";
+    } else {
+      const a = leerHucha().find(x => x.id === id);
+      document.getElementById("ajuste-titulo").textContent = "Ajuste del total";
+      texto.textContent = a ? `Ajuste de ${a.importe < 0 ? "−" : "+"}${euros(Math.abs(a.importe))} del ${fmtFecha.format(aFecha(a.fecha))}. Si lo borras, el total volverá a la cifra calculada.` : "";
+    }
+    document.getElementById("ajuste-dialogo").showModal();
+    if (modo !== "ver") form.importe.focus();
+  }
+
+  document.getElementById("ajuste-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const form = e.target, error = document.getElementById("ajuste-error");
+    const real = leerImporte(form.importe.value);
+    if (real == null || Number.isNaN(real)) { error.textContent = "Escribe la cantidad, por ejemplo 6.500,00"; form.importe.focus(); return; }
+    const antes = leerHucha(), hoy = deFecha(new Date());
+    if (modoAjuste === "ajustar") {
+      const diferencia = redondear(real - totalHuchaHoy());
+      if (!diferencia) { document.getElementById("ajuste-dialogo").close(); return avisar("La hucha ya tenía esa cantidad: no hace falta ajustar."); }
+      guardarHucha([...antes, { id: nuevoId(), tipo: "ajuste", importe: diferencia, fecha: hoy, hucha: huchaActiva }]);
+      avisar(`Total ajustado a ${euros(real)} (${diferencia > 0 ? "+" : "−"}${euros(Math.abs(diferencia))}).`, () => { guardarHucha(antes); pintarHucha(); });
+    } else {
+      guardarHucha([...antes.filter(m => deHucha(m) !== huchaActiva), { id: nuevoId(), tipo: "inicial", importe: real, fecha: hoy, concepto: "Empiezo de cero", excluyeDia: true, hucha: huchaActiva }]);
+      huchaAno = new Date().getFullYear();
+      avisar(`Hucha empezada de cero con ${euros(real)}.`, () => { guardarHucha(antes); pintarHucha(); });
+    }
+    document.getElementById("ajuste-dialogo").close();
+    pintarHucha();
+  });
+  document.getElementById("ajuste-cancelar").addEventListener("click", () => document.getElementById("ajuste-dialogo").close());
+  document.getElementById("ajuste-borrar").addEventListener("click", () => {
+    const antes = leerHucha();
+    guardarHucha(antes.filter(x => x.id !== ajusteVisto));
+    document.getElementById("ajuste-dialogo").close();
+    pintarHucha();
+    avisar("Ajuste borrado.", () => { guardarHucha(antes); pintarHucha(); });
+  });
+  tarjetaHucha.addEventListener("click", e => {
+    if (e.target.closest("[data-ajustar]")) return abrirAjuste("ajustar");
+    if (e.target.closest("[data-reiniciar]")) return abrirAjuste("reiniciar");
+    const ver = e.target.closest("[data-ver-ajuste]");
+    if (ver) return abrirAjuste("ver", ver.dataset.verAjuste);
+  });
+  tarjetaHucha.addEventListener("keydown", e => {
+    const ver = e.target.closest(".mov[data-ver-ajuste]");
+    if (ver && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirAjuste("ver", ver.dataset.verAjuste); }
+  });
+
+  pintarHucha();
+
+  /* ---------- Resumen del día (bajo el saludo) ---------- */
+  function pintarResumen() {
+    const lineas = [];
+    const linea = (color, ancla, html) => lineas.push(`<li style="--color: var(--${color})"><a href="#${ancla}"><i></i><span>${html}</span></a></li>`);
+    const hoy = inicioDia(new Date()), d0 = hoy.getTime(), d1 = inicioDia(hoy, 1).getTime(), ahoraMs = Date.now();
+    const hoyClave = deFecha(hoy);
+
+    // Agenda: la más reciente entre la importada y la que trae Claude.
+    const importada = almacen.leer(CLAVE_AGENDA);
+    const ac = agendaClaude();
+    const deClaude = ac ? { importado: ac.generado, eventos: ac.eventos } : null;
+    const agenda = [importada, deClaude].filter(Boolean).sort((a, b) => b.importado - a.importado)[0];
+    if (agenda) {
+      const citas = agenda.eventos.flatMap(e => ocurrencias(e, d0, d1))
+        .filter(o => o.s < d1 && (o.e > d0 || (o.e === o.s && o.s >= d0))).sort((a, b) => a.s - b.s);
+      const proxima = citas.find(o => !o.ev.dia && o.s >= ahoraMs);
+      if (!citas.length) linea("agenda", "agenda", "Hoy no tienes citas en la agenda.");
+      else linea("agenda", "agenda", `Hoy tienes <b>${plural(citas.length, "cita", "citas")}</b>${proxima ? `; la próxima, «${esc(proxima.ev.t)}» a las ${fmtHora.format(proxima.s)}` : citas.some(o => o.s >= ahoraMs || o.ev.dia) ? "" : "; ya han pasado todas"}.`);
+    }
+
+    // Lo que vence: vencido, hoy y mañana.
+    const vence = leerVence().map(v => ({ ...v, dias: Math.round((aFecha(v.fecha) - hoy) / DIA_MS) }));
+    const vencidos = vence.filter(v => v.dias < 0), hoyV = vence.filter(v => v.dias === 0), mananaV = vence.filter(v => v.dias === 1);
+    const nombres = l => l.slice(0, 2).map(v => `«${esc(v.nombre)}»`).join(" y ") + (l.length > 2 ? ` y ${l.length - 2} más` : "");
+    if (vencidos.length) linea("vence", "vence", `<b>${plural(vencidos.length, "cosa vencida", "cosas vencidas")}</b>: ${nombres(vencidos)}.`);
+    if (hoyV.length) linea("vence", "vence", `Hoy vence ${nombres(hoyV)}.`);
+    else if (mananaV.length) linea("vence", "vence", `Mañana vence ${nombres(mananaV)}.`);
+
+    // Gastos fijos que se cobran hoy.
+    const cobrosHoy = cobrosFijosDelMes(claveMes(hoy)).filter(c => c.fecha === hoyClave);
+    if (cobrosHoy.length) linea("subs", "suscripciones", `Hoy se cobra ${cobrosHoy.slice(0, 2).map(c => `«${esc(c.concepto)}» (${euros(c.importe)})`).join(" y ")}${cobrosHoy.length > 2 ? ` y ${cobrosHoy.length - 2} más` : ""}.`);
+
+    // Hábitos: lo que queda hoy y la mejor racha.
+    const h = leerHabitos();
+    if (h.lista.length) {
+      const diarios = h.lista.filter(x => objetivo(x) === 7);
+      const faltan = diarios.filter(x => !hecho(h, x.id, hoyClave)).length;
+      const rachas = h.lista.map(x => objetivo(x) === 7
+        ? { nombre: x.nombre, n: racha(h, x.id), texto: n => plural(n, "día seguido", "días seguidos") }
+        : { nombre: x.nombre, n: rachaSemanal(h, x), texto: n => plural(n, "semana seguida", "semanas seguidas") })
+        .filter(x => x.n > 0).sort((a, b) => b.n - a.n);
+      const partes = [];
+      if (diarios.length) partes.push(faltan ? `te ${faltan === 1 ? "queda <b>1 hábito</b>" : `quedan <b>${faltan} hábitos</b>`} por marcar hoy` : "<b>ya has hecho todos tus hábitos de hoy</b>");
+      if (rachas.length) partes.push(`tu mejor racha: «${esc(rachas[0].nombre)}», ${rachas[0].texto(rachas[0].n)}`);
+      else partes.push("hoy es buen día para empezar una racha");
+      linea("habitos", "habitos", partes.join("; ").replace(/^(<b>)?(.)/, (m, b, c) => (b || "") + c.toUpperCase()) + ".");
+    }
+
+    document.getElementById("resumen-hoy").innerHTML = lineas.join("");
+  }
+  pintarResumen();
+
+  /* ---------- Copia de seguridad ---------- */
+  const CLAVE_ULTIMA_COPIA = "panel.ultimaCopia";
+  const CLAVES_DATOS = [CLAVE_AGENDA, CLAVE_VENCE, CLAVE_DINERO, CLAVE_SUBS, CLAVE_HABITOS, CLAVE_SALUD, CLAVE_HUCHA, CLAVE_HUCHAS];
+  let copiaPendiente = null;
+
+  function pintarTodo() { pintarAgenda(); pintarVence(); pintarDinero(); pintarSubs(); pintarHabitos(); pintarSalud(); pintarHucha(); pintarEstadoCopia(); }
+
+  function leerTodo(perfil = perfilActual) {
+    const datos = {};
+    for (const k of CLAVES_DATOS) { const v = almacen.leerDe(k, perfil); if (v != null) datos[k] = v; }
+    // La agenda que trae Claude (agenda.js) viaja también, para tenerla en el móvil (solo en el perfil de Xavi).
+    const ac = agendaClaude(perfil);
+    if (ac && (!datos[CLAVE_AGENDA] || ac.generado > datos[CLAVE_AGENDA].importado)) {
+      datos[CLAVE_AGENDA] = { importado: ac.generado, eventos: ac.eventos };
+    }
+    return datos;
+  }
+
+  function resumenDatos(d) {
+    const partes = [];
+    const n = (x, uno, varios) => x ? partes.push(plural(x, uno, varios)) : null;
+    n(d[CLAVE_AGENDA]?.eventos?.length, "cita en la agenda", "citas en la agenda");
+    n(d[CLAVE_VENCE]?.length, "vencimiento", "vencimientos");
+    n(d[CLAVE_DINERO]?.length, "movimiento de dinero", "movimientos de dinero");
+    n(d[CLAVE_SUBS]?.length, "gasto fijo", "gastos fijos");
+    n(d[CLAVE_HABITOS]?.lista?.length, "hábito", "hábitos");
+    n(d[CLAVE_SALUD] && Object.keys(d[CLAVE_SALUD]).length, "día de salud", "días de salud");
+    n(d[CLAVE_HUCHAS]?.length, "hucha", "huchas");
+    n(d[CLAVE_HUCHA]?.length, "movimiento de la hucha", "movimientos de las huchas");
+    return partes;
+  }
+
+  function pintarEstadoCopia() {
+    const ultima = almacen.leer(CLAVE_ULTIMA_COPIA), estado = document.getElementById("copia-estado");
+    const hayDatos = Object.keys(PERFILES).some(p => resumenDatos(leerTodo(p)).length > 0);
+    if (!hayDatos) { estado.textContent = ""; return; }
+    if (!ultima) { estado.textContent = "Aún no has guardado ninguna copia."; estado.className = "copia-atencion"; return; }
+    const dias = Math.floor((inicioDia(new Date()) - inicioDia(new Date(ultima))) / DIA_MS);
+    estado.textContent = `Última copia: ${dias === 0 ? "hoy" : dias === 1 ? "ayer" : `hace ${dias} días`}.`;
+    estado.className = dias >= 7 ? "copia-atencion" : "";
+  }
+
+  function abrirCopia() {
+    copiaPendiente = null;
+    document.getElementById("copia-resumen").innerHTML = "";
+    document.getElementById("copia-error").textContent = "";
+    const ultima = almacen.leer(CLAVE_ULTIMA_COPIA);
+    document.getElementById("copia-ultima").textContent =
+      "Descarga un archivo con los datos de los dos perfiles (Xavi y Elena). Guárdalo donde quieras (tu ordenador, un pendrive, tu nube) o pásalo al móvil." +
+      (ultima ? ` Última copia: ${fmtFechaHora.format(ultima).replace(",", " a las")}.` : "");
+    document.getElementById("copia-dialogo").showModal();
+  }
+
+  function crearCopia() {
+    // «datos» es el perfil de Xavi (como en las copias antiguas); «perfiles» guarda el resto.
+    return { app: "panel-de-vida", version: 2, creada: new Date().toISOString(), datos: leerTodo("xavi"), perfiles: { elena: leerTodo("elena") } };
+  }
+
+  document.getElementById("copia-guardar").addEventListener("click", () => {
+    const copia = crearCopia();
+    const url = URL.createObjectURL(new Blob([JSON.stringify(copia)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `panel-de-vida-copia-${deFecha(new Date())}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    almacen.guardar(CLAVE_ULTIMA_COPIA, Date.now());
+    pintarEstadoCopia();
+    document.getElementById("copia-dialogo").close();
+    avisar(`Copia guardada en tus descargas: ${a.download}`);
+  });
+
+  async function leerArchivoCopia(archivo) {
+    const error = document.getElementById("copia-error"), resumen = document.getElementById("copia-resumen");
+    error.textContent = ""; resumen.innerHTML = ""; copiaPendiente = null;
+    let copia;
+    try { copia = JSON.parse(await archivo.text()); } catch { copia = null; }
+    if (!copia || copia.app !== "panel-de-vida" || typeof copia.datos !== "object") {
+      error.textContent = "Ese archivo no es una copia del panel. Elige el archivo «panel-de-vida-copia-…».";
+      return;
+    }
+    copiaPendiente = copia;
+    const conPerfiles = copia.perfiles && typeof copia.perfiles === "object";
+    const bloque = (nombre, datos) => {
+      const partes = resumenDatos(datos || {});
+      return `<p><b>${nombre}:</b> ${partes.length ? esc(partes.join(", ")) : "nada"}.</p>`;
+    };
+    resumen.innerHTML = `
+      <p>Copia del ${esc(fmtFechaHora.format(new Date(copia.creada)).replace(",", " a las"))}. Contiene:</p>
+      ${bloque("Xavi", copia.datos)}
+      ${conPerfiles ? bloque("Elena", copia.perfiles.elena) : `<p>Es una copia antigua, de antes de los perfiles: solo se cargará en el perfil de Xavi y el de Elena no se tocará.</p>`}
+      <p class="copia-atencion">Al cargarla, sustituye lo que hay ahora en este dispositivo${conPerfiles ? " en los dos perfiles" : " en el perfil de Xavi"}.</p>
+      <div class="acciones" style="margin-bottom:10px"><button class="boton principal" id="copia-cargar">Cargar esta copia</button></div>`;
+  }
+
+  function cargarCopia(copia) {
+    // Perfiles que trae la copia: las antiguas solo traen el de Xavi.
+    const nuevos = { xavi: copia.datos };
+    if (copia.perfiles?.elena) nuevos.elena = copia.perfiles.elena;
+    const antes = {};
+    for (const p of Object.keys(nuevos)) {
+      antes[p] = {};
+      for (const k of CLAVES_DATOS) antes[p][k] = almacen.leerDe(k, p);
+    }
+    const restaurar = porPerfil => {
+      for (const [p, datos] of Object.entries(porPerfil)) {
+        for (const k of CLAVES_DATOS) {
+          if (datos[k] != null) almacen.guardarDe(k, p, datos[k]);
+          else almacen.borrarDe(k, p);
+        }
+      }
+      pintarTodo();
+      pintarResumen();
+    };
+    restaurar(nuevos);
+    document.getElementById("copia-dialogo").close();
+    avisar("Copia cargada.", () => restaurar(antes));
+  }
+
+  document.getElementById("copia-abrir").addEventListener("click", abrirCopia);
+  document.getElementById("copia-cerrar").addEventListener("click", () => document.getElementById("copia-dialogo").close());
+  document.getElementById("copia-elegir").addEventListener("click", () => document.getElementById("copia-archivo").click());
+  document.getElementById("copia-archivo").addEventListener("change", e => { if (e.target.files[0]) leerArchivoCopia(e.target.files[0]); e.target.value = ""; });
+  document.getElementById("copia-dialogo").addEventListener("click", e => { if (e.target.id === "copia-cargar" && copiaPendiente) cargarCopia(copiaPendiente); });
+
+  // Cualquier cambio en los datos actualiza el aviso de la última copia.
+  const guardarOriginal = almacen.guardar;
+  almacen.guardar = (k, v) => { const ok = guardarOriginal(k, v); if (k !== CLAVE_ULTIMA_COPIA) setTimeout(() => { pintarEstadoCopia(); pintarResumen(); }); return ok; };
+  pintarEstadoCopia();
+
+  /* ---------- Elegir perfil al entrar ---------- */
+  function entrarComo(perfil) {
+    perfilActual = perfil;
+    const p = PERFILES[perfil];
+    document.querySelectorAll("dialog[open]").forEach(d => d.close());
+    // Cada perfil empieza en «hoy», con las listas cerradas.
+    diaElegido = 0; venceVerTodo = false; dineroVerTodo = false;
+    mesVisto = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    huchaAno = new Date().getFullYear();
+    huchaActiva = "principal";
+    plegablesAbiertos.clear();
+    document.getElementById("saludo").textContent = `${saludo}, ${p.nombre}`;
+    const boton = document.getElementById("perfil-boton");
+    boton.textContent = p.nombre[0];
+    boton.style.setProperty("--perfil", p.color);
+    boton.title = boton.ariaLabel = `${p.nombre} · Cambiar de perfil`;
+    document.title = `Panel de vida · ${p.nombre}`;
+    pintarTodo();
+    pintarResumen();
+    document.body.classList.remove("eligiendo");
+    window.scrollTo(0, 0);
+  }
+  document.getElementById("perfiles").addEventListener("click", e => {
+    const elegido = e.target.closest("[data-perfil]");
+    if (elegido) entrarComo(elegido.dataset.perfil);
+  });
+  document.getElementById("perfil-boton").addEventListener("click", () => {
+    document.body.classList.add("eligiendo");
+    document.querySelector(`[data-perfil="${perfilActual}"]`).focus();
+  });
+</script>
+<script>
+  // Modo app: permite abrir el panel sin conexión cuando está en una dirección web
+  // (con doble clic en el archivo no hace falta y el navegador no lo permite).
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+</script>
+</body>
+</html>
