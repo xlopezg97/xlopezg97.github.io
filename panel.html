@@ -2491,15 +2491,18 @@
   });
 
   /* ---------- En qué se va el dinero (análisis de gastos) ---------- */
-  let anModo = "mes", anFecha = new Date(), anCat = null, anHucha = null;
+  let anModo = "mes", anFecha = new Date(), anCat = null;
 
-  // Todos los gastos ya hechos (sin los previstos), también los cobros fijos automáticos.
+  // Lo que sacas a mano de cualquier hucha («Saco») también es gasto, salvo que vaya a otra hucha tuya.
+  const sacadoDeHuchas = () => leerHucha().filter(m => m.tipo === "saco" && !m.traspaso && (!m.banco || m.enlace)).map(m => ({ ...m, cat: "Sacado de huchas" }));
+
+  // Todos los gastos ya hechos (sin los previstos) de todas las huchas, también los cobros fijos automáticos.
   function gastosHechos(desde, hasta) {
     const hoy = deFecha(new Date()), fin = hasta < hoy ? hasta : hoy;
     const nombres = Object.fromEntries((almacen.leer("panel.suscripciones") || []).map(s => [s.id, s.nombre]));
-    const lista = leerDinero().filter(m => m.tipo === "gasto" && (!anHucha || huchaDeMov(m) === anHucha));
+    const lista = [...leerDinero().filter(m => m.tipo === "gasto"), ...sacadoDeHuchas()];
     const d = aFecha(desde);
-    if (!anHucha || anHucha === huchaDeDinero()) for (let mes = new Date(d.getFullYear(), d.getMonth(), 1); deFecha(mes) <= fin; mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1)) lista.push(...cobrosFijosDelMes(claveMes(mes)));
+    for (let mes = new Date(d.getFullYear(), d.getMonth(), 1); deFecha(mes) <= fin; mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1)) lista.push(...cobrosFijosDelMes(claveMes(mes)));
     return lista.filter(m => m.fecha >= desde && m.fecha <= fin).map(m => ({
       fecha: m.fecha, importe: m.importe, cat: m.cat,
       // Un cobro fijo lleva siempre su nombre («Luz»), venga del banco o sea automático.
@@ -2545,9 +2548,7 @@
 
   function pintarAnalisis() {
     const cuerpo = document.getElementById("analisis-cuerpo"), p = periodosAnalisis();
-    const hayAlgo = leerDinero().some(m => m.tipo === "gasto") || (almacen.leer("panel.suscripciones") || []).length;
-    const huchas = leerHuchas();
-    if (anHucha && !huchas.some(h => h.id === anHucha)) anHucha = null;
+    const hayAlgo = leerDinero().some(m => m.tipo === "gasto") || sacadoDeHuchas().length || (almacen.leer("panel.suscripciones") || []).length;
     if (!hayAlgo) {
       cuerpo.innerHTML = `<div class="vacio"><p>Cuando apuntes gastos o importes un extracto del banco, aquí verás en qué categorías y comercios gastas más.</p><div><button class="boton" data-extracto>Importar extracto del banco</button></div></div>`;
       return;
@@ -2587,7 +2588,6 @@
     const dias = Math.max(1, Math.round((aFecha(p.enCurso ? deFecha(new Date()) : p.fin) - aFecha(p.ini)) / DIA_MS) + 1);
 
     cuerpo.innerHTML = `
-      ${huchas.length > 1 ? `<div class="huchas-tabs" role="group" aria-label="Ver los gastos de">${[{ id: "", nombre: "Todas las cuentas" }, ...huchas].map(h => `<button class="hucha-tab${(anHucha || "") === h.id ? " activa" : ""}" aria-pressed="${(anHucha || "") === h.id}" data-an-hucha="${h.id}">${esc(h.nombre)}</button>`).join("")}</div>` : ""}
       <div class="an-barra">
         <div class="segmento"><button data-an-modo="mes" aria-pressed="${anModo === "mes"}">Mes</button><button data-an-modo="ano" aria-pressed="${anModo === "ano"}">Año</button></div>
         <div class="mes-nav" style="margin-left:0"><button class="flecha" data-an-mover="-1" aria-label="Periodo anterior">‹</button><span>${p.nombre}</span><button class="flecha" data-an-mover="1" aria-label="Periodo siguiente"${p.enCurso ? " disabled style=\"opacity:0.35; cursor:default\"" : ""}>›</button></div>
@@ -2615,10 +2615,9 @@
   const tarjetaAnalisis = document.getElementById("analisis");
   tarjetaAnalisis.addEventListener("click", e => {
     if (e.target.closest("[data-extracto]")) return abrirExtracto();
-    const modo = e.target.closest("[data-an-modo]"), mover = e.target.closest("[data-an-mover]"), cat = e.target.closest("[data-an-cat]"), mes = e.target.closest("[data-an-mes]"), cuenta = e.target.closest("[data-an-hucha]");
+    const modo = e.target.closest("[data-an-modo]"), mover = e.target.closest("[data-an-mover]"), cat = e.target.closest("[data-an-cat]"), mes = e.target.closest("[data-an-mes]");
     if (modo) anModo = modo.dataset.anModo;
     else if (mover) anFecha = anModo === "ano" ? new Date(anFecha.getFullYear() + +mover.dataset.anMover, anFecha.getMonth(), 1) : new Date(anFecha.getFullYear(), anFecha.getMonth() + +mover.dataset.anMover, 1);
-    else if (cuenta) { anHucha = cuenta.dataset.anHucha || null; anCat = null; }
     else if (cat) anCat = cat.dataset.anCat && cat.dataset.anCat !== anCat ? cat.dataset.anCat : null;
     else if (mes) { const d = graficoAnalisis.datos[+mes.dataset.anMes].d; if (d > new Date()) return; anFecha = d; anModo = "mes"; }
     else return;
@@ -3196,7 +3195,10 @@
   };
   let huchaAno = new Date().getFullYear(), huchaEditando = null;
   const leerHucha = () => almacen.leer(CLAVE_HUCHA) || [];
-  const guardarHucha = l => { if (!almacen.guardar(CLAVE_HUCHA, l)) avisar("Este navegador no deja guardar: los cambios se perderán al cerrar."); };
+  const guardarHucha = l => {
+    if (!almacen.guardar(CLAVE_HUCHA, l)) avisar("Este navegador no deja guardar: los cambios se perderán al cerrar.");
+    setTimeout(pintarAnalisis);   // lo que se saca de las huchas también cuenta como gasto
+  };
 
   // Varias huchas: cada movimiento lleva «hucha» (los antiguos, sin ella, son de la «Principal»).
   const CLAVE_HUCHAS = "panel.huchas";
@@ -3882,7 +3884,7 @@
     // Cada perfil empieza en «hoy», con las listas cerradas.
     diaElegido = 0; venceVerTodo = false; dineroVerTodo = false;
     mesVisto = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    anModo = "mes"; anFecha = new Date(); anCat = null; anHucha = null;
+    anModo = "mes"; anFecha = new Date(); anCat = null;
     huchaAno = new Date().getFullYear();
     huchaActiva = "principal";
     plegablesAbiertos.clear();
