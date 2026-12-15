@@ -283,6 +283,11 @@
   .extracto-pie { position: sticky; bottom: -20px; background: var(--tarjeta); padding: 12px 0 20px; margin-bottom: -20px; }
   .ext-saldo { display: flex; gap: 10px; align-items: flex-start; background: #0f141b; border-radius: 10px; padding: 10px 12px; margin: 0 0 14px; font-size: 0.9rem; cursor: pointer; }
   .ext-saldo input { width: 20px; height: 20px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--color); }
+  .ext-pegar { border-top: 1px solid var(--borde); margin-top: 18px; padding-top: 14px; }
+  .ext-pegar textarea { background: #0f141b; color: var(--texto); border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 16px; width: 100%; resize: vertical; }
+  .ext-pegar textarea:focus { outline: 2px solid var(--color); outline-offset: 1px; }
+  button.imp { background: transparent; border: 1px dashed var(--borde); border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 0.9rem; color: inherit; cursor: pointer; }
+  button.imp:hover { border-color: var(--color); }
   .ext-grupo { margin-bottom: 14px; }
   .ext-grupo > h4, .ext-grupo > summary { margin: 0 0 6px; font-size: 0.92rem; font-weight: 600; }
   .ext-grupo > summary { cursor: pointer; }
@@ -625,6 +630,22 @@
     <label class="campo" id="extracto-hucha-fila">¿De qué cuenta (hucha) es el extracto?<select id="extracto-hucha"></select></label>
     <button type="button" class="boton principal" id="extracto-elegir">Elegir archivo</button>
     <input type="file" id="extracto-archivo" accept=".xls,.xlsx,.csv,.txt,.n43,.q43,.c43,.aeb,.43" hidden>
+    <div class="ext-pegar">
+      <label class="campo" style="margin-bottom:8px">O pega el texto de una captura
+        <textarea id="extracto-texto" rows="5" placeholder="Pega aquí lo que has copiado…" autocomplete="off" spellcheck="false"></textarea>
+      </label>
+      <details class="ayuda" style="margin-bottom:10px">
+        <summary>¿Cómo copio el texto de una captura?</summary>
+        <ol>
+          <li>Haz la captura en la app del banco, con la lista de movimientos, sus fechas y sus importes.</li>
+          <li><b>iPhone:</b> abre la captura en Fotos, mantén el dedo sobre el texto, toca «Seleccionar todo» y «Copiar».</li>
+          <li><b>Android:</b> abre la captura en la galería o en Google Fotos, toca «Lens» o «Copiar texto», selecciona todo y copia. Ojo: Google Lens puede enviar la imagen a Google.</li>
+          <li><b>Windows 11:</b> abre la captura en Recortes, pulsa «Acciones de texto» y «Copiar todo el texto».</li>
+          <li>Pégalo aquí y pulsa «Leer el texto». Los nombres de los botones pueden cambiar según el móvil.</li>
+        </ol>
+      </details>
+      <button type="button" class="boton" id="extracto-leer">Leer el texto</button>
+    </div>
     <div id="extracto-ultimo"></div>
   </div>
   <div id="extracto-revision" hidden></div>
@@ -1661,8 +1682,8 @@
       const i = lista.findIndex(x => x.id === dineroEditando);
       if (i >= 0) {
         // Se conserva de qué extracto vino y qué gasto fijo cubre (salvo que cambies la categoría).
-        const { banco, lote, fijoMes, hucha, enlace } = lista[i];
-        lista[i] = { id: dineroEditando, ...datos, ...(banco && { banco, lote, enlace }), ...(hucha && { hucha }), ...(fijoMes && datos.cat === "Gastos fijos" && { fijoMes }) };
+        const { banco, lote, fijoMes, hucha, enlace, texto } = lista[i];
+        lista[i] = { id: dineroEditando, ...datos, ...(banco && { banco, lote, enlace, texto }), ...(hucha && { hucha }), ...(fijoMes && datos.cat === "Gastos fijos" && { fijoMes }) };
       }
     } else lista.push({ id: nuevoId(), ...datos });
     guardarDinero(lista);
@@ -1731,7 +1752,7 @@
   // Importe con signo: entiende "-1.234,56", "1234.56-", "(12,00)", "−5 €"… Si no es un importe, null.
   function importeBanco(v) {
     if (typeof v === "number") return Number.isFinite(v) ? Math.round(v * 100) / 100 : null;
-    let t = String(v ?? "").replace(/[€\s ]|EUR/gi, "").replace(/[−–]/g, "-");
+    let t = String(v ?? "").replace(/[€\s ]|EUR/gi, "").replace(/[−–—]/g, "-");
     if (!/^[-+(]?\d[\d.,]*[-+)]?$/.test(t)) return null;
     const negativo = /[-(]/.test(t);
     t = t.replace(/[^\d.,]/g, "");
@@ -1983,6 +2004,127 @@
     return movsDeTabla(tablaDeTexto(texto));
   }
 
+  /* ---------- Extractos del banco: texto copiado de una captura ---------- */
+  const MESES_TEXTO = [/^(ENE|ENERO|GEN|GENER)$/, /^(FEB|FEBR|FEBRERO|FEBRER)$/, /^(MAR|MARZO|MARC)$/, /^(ABR|ABRIL)$/, /^(MAY|MAYO|MAIG)$/, /^(JUN|JUNIO|JUNY)$/, /^(JUL|JULIO|JULIOL)$/, /^(AGO|AG|AGOSTO|AGOST)$/, /^(SEP|SEPT|SEPTIEMBRE|SET|SETEMBRE)$/, /^(OCT|OCTUBRE)$/, /^(NOV|NOVIEMBRE|NOVEMBRE)$/, /^(DIC|DICIEMBRE|DES|DESEMBRE)$/];
+  const mesDeTexto = t => MESES_TEXTO.findIndex(r => r.test(t.replace(/\.$/, "")));
+
+  // Separa la fecha que haya al principio o al final de una línea. Sin año, es la más reciente que ya ha pasado.
+  function fechaEnTexto(linea) {
+    const hoy = new Date(), t = sinTildes(linea);
+    const montar = (d, m, y) => {
+      if (m < 0 || m > 11 || d < 1 || d > 31) return null;
+      let ano = y ? (y < 100 ? 2000 + y : y) : hoy.getFullYear();
+      if (!y && new Date(ano, m, d) > inicioDia(hoy, 1)) ano--;
+      const f = new Date(ano, m, d);
+      return f.getMonth() === m ? deFecha(f) : null;
+    };
+    const dia = "(?:(?:LUNES|MARTES|MIERCOLES|JUEVES|VIERNES|SABADO|DOMINGO|LUN|MAR|MIE|JUE|VIE|SAB|DOM|DILLUNS|DIMARTS|DIMECRES|DIJOUS|DIVENDRES|DISSABTE|DIUMENGE)[.,]? )?";
+    const formas = [
+      [`(HOY|AVUI|AYER|AHIR)`, x => deFecha(inicioDia(hoy, /HOY|AVUI/.test(x[1]) ? 0 : -1))],
+      [`${dia}(\\d{1,2})[/.-](\\d{1,2})(?:[/.-](\\d{4}|\\d{2}))?`, x => montar(+x[1], x[2] - 1, +x[3] || 0)],
+      [`${dia}(\\d{1,2}) ?(?:DE |D'|/|-)? ?([A-Z]{2,10})\\.?(?:,? ?(?:DE |DEL )?(\\d{4}))?`, x => montar(+x[1], mesDeTexto(x[2]), +x[3] || 0)]
+    ];
+    for (const [r, f] of formas) for (const patron of [`^${r}(?=$|[ ,·|-])`, `(?:^|[ ,·|-])${r}$`]) {
+      const x = t.match(new RegExp(patron)), fecha = x && f(x);
+      if (!fecha) continue;
+      const resto = patron[0] === "^" ? linea.slice(x[0].length) : linea.slice(0, linea.length - x[0].length);
+      return { fecha, resto: resto.replace(/^[\s,·|-]+|[\s,·|-]+$/g, "") };
+    }
+    return null;
+  }
+
+  // Importes al final de una línea («-54,30 €», «54,30-», «1.234,56 EUR»).
+  function importesEnTexto(linea) {
+    const importes = []; let resto = linea.trim();
+    for (;;) {
+      const x = resto.match(/(?:^|\s)([-+]?\s?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}|[-+]?\s?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}|[-+]?\s?\d[\d.]*(?=\s?(?:€|EUR|E$)))\s?(-)?\s?(€|EUR|E)?$/i);
+      if (!x) return { importes, resto };
+      const n = importeBanco(x[1].replace(/\s/g, "") + (x[2] || ""));
+      if (n === null) return { importes, resto };
+      importes.unshift({ n, signo: /[-+]/.test(x[0]), raro: !/[.,]\d{2}$/.test(x[1]) });
+      resto = resto.slice(0, x.index).trim();
+    }
+  }
+
+  const RUIDO_TEXTO = /^(MOVIMIENTOS?|MOVIMENTS?|ULTIMOS MOVIMIENTOS|BUSCAR|FILTRAR|FILTROS?|INICIO|CUENTAS?|TARJETAS?|BIZUM|MENU|MAS|OPERAR|PERFIL|AYUDA|VER (MAS|TODOS?|DETALLE)|VOLVER|ATRAS|TODOS|INGRESOS|GASTOS|IMPORTE|CONCEPTO|FECHA|SALDO|SABADELL|BANCO SABADELL|B?SABADELL|LTE|[45]G\+?|\d{1,2}:\d{2}|\d{1,3} ?%)$/;
+
+  function movsDeTextoLibre(texto) {
+    let lineas = texto.replace(/[−–—]/g, "-").replace(/\u00a0/g, " ").split(/\r\n|\r|\n/);
+    if (lineas.filter(l => l.trim()).length < 3) lineas = lineas.flatMap(l => l.replace(/(€|\bEUR\b)(?!\s*$)/g, "$1\n").split("\n"));
+    lineas = lineas.map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+
+    // Cada línea se parte en piezas: fecha (D), texto (T) e importe (A).
+    const piezas = [];
+    for (let i = 0; i < lineas.length; i++) {
+      let l = lineas[i];
+      // «15» y debajo «DIC»
+      if (/^\d{1,2}$/.test(l) && mesDeTexto(sinTildes(lineas[i + 1] || "")) >= 0) l = `${l} ${lineas[++i]}`;
+      const limpia = sinTildes(l).replace(/[.:]$/, "");
+      if (RUIDO_TEXTO.test(limpia) || /^SALDO\b|^DISPONIBLE\b|^ES\d{2}[ \d*]{6,}|^[^A-Z0-9]*$/.test(limpia) || (limpia.length < 2 && !/\d/.test(limpia))) {
+        // El saldo de la cuenta puede venir en la línea siguiente.
+        if (/^(SALDO|DISPONIBLE)\b/.test(limpia) && !importesEnTexto(l).importes.length && importesEnTexto(lineas[i + 1] || "").importes.length && !importesEnTexto(lineas[i + 1]).resto) i++;
+        continue;
+      }
+      if (/^[A-Z]+ (DE )?\d{4}$/.test(limpia) && mesDeTexto(limpia.split(" ")[0]) >= 0) continue;   // «Diciembre 2026»
+      let { importes, resto } = importesEnTexto(l);
+      const f = fechaEnTexto(resto);
+      if (f) { piezas.push({ t: "D", v: f.fecha }); resto = f.resto; }
+      if (resto && !/^[^\p{L}\d]*$/u.test(resto)) piezas.push({ t: "T", v: resto });
+      if (importes.length) piezas.push({ t: "A", v: importes[0], saldo: importes[1]?.n });
+    }
+
+    const hacer = (fecha, textos, a, saldo) => ({ fecha, importe: a.n, concepto: textos.join(" ").slice(0, 120), saldo: saldo ?? null, ...(a.raro && { aviso: "revisa el importe: no veo los céntimos" }) });
+    const n = t => piezas.filter(p => p.t === t).length, vacio = { movs: [], malas: piezas.length };
+
+    // Los importes copiados todos juntos después de los textos (dos columnas).
+    const enColumnas = () => {
+      const ultimoT = piezas.findLastIndex(p => p.t === "T"), primerA = piezas.findIndex(p => p.t === "A");
+      if (n("T") < 2 || n("T") !== n("A") || primerA < ultimoT) return vacio;
+      const importes = piezas.filter(p => p.t === "A"), movs = []; let fecha = null, k = 0, malas = 0;
+      const fechas = piezas.filter(p => p.t === "D"), unaCada = fechas.length === n("T") && piezas[0].t !== "D";
+      for (const p of piezas) {
+        if (p.t === "D") fecha = p.v;
+        else if (p.t === "T") { const a = importes[k], d = unaCada ? fechas[k].v : fecha; k++; if (d) movs.push(hacer(d, [p.v], a.v, a.saldo)); else malas++; }
+      }
+      return { movs, malas };
+    };
+    // La fecha va encima y vale para todo lo que hay debajo.
+    const fechaEncima = () => {
+      const movs = []; let fecha = null, textos = [], malas = 0;
+      for (const p of piezas) {
+        if (p.t === "D") { if (textos.length) malas++; textos = []; fecha = p.v; }
+        else if (p.t === "T") textos.push(p.v);
+        else if (textos.length && fecha) { movs.push(hacer(fecha, textos, p.v, p.saldo)); textos = []; }
+        else if (!textos.length && movs.length && movs.at(-1).saldo === null && !p.v.signo) movs.at(-1).saldo = p.v.n;   // importe y, debajo, saldo
+        else { malas++; textos = []; }
+      }
+      return { movs, malas: malas + (textos.length ? 1 : 0) };
+    };
+    // Cada movimiento lleva su propia fecha, debajo del texto o del importe.
+    const fechaDentro = () => {
+      const movs = []; let r = { textos: [] }, malas = 0;
+      const cerrar = () => { if (r.fecha && r.a && r.textos.length) movs.push(hacer(r.fecha, r.textos, r.a, r.saldo)); else if (r.fecha || r.a || r.textos.length) malas++; r = { textos: [] }; };
+      for (const p of piezas) {
+        if (p.t === "T") { if (r.fecha && r.a) cerrar(); r.textos.push(p.v); }
+        else if (p.t === "D") { if (r.fecha) cerrar(); r.fecha = p.v; }
+        else if (!r.a) { r.a = p.v; r.saldo = p.saldo; }
+        else if (r.saldo == null && !p.v.signo) r.saldo = p.v.n;
+        else { cerrar(); r.a = p.v; }
+      }
+      cerrar();
+      return { movs, malas };
+    };
+    const nota = x => x.movs.length * 2 - x.malas;
+    const mejor = [enColumnas(), fechaEncima(), fechaDentro()].reduce((a, b) => nota(b) > nota(a) ? b : a);
+    const saldos = mejor.movs.length > 1 ? saldosDe(mejor.movs, false) : { saldo: null };
+    return { movs: mejor.movs.filter(m => m.importe), sinLeer: mejor.malas, saldo: saldos.saldo, texto: true };
+  }
+
+  function leerTextoPegado(texto) {
+    if (/[\t;|]/.test(texto)) { const tabla = movsDeTabla(tablaDeTexto(texto)); if (tabla.movs.length) return { ...tabla, texto: true }; }
+    return movsDeTextoLibre(texto);
+  }
+
   /* ---------- Extractos del banco: categorías y emparejado ---------- */
   const CLAVE_EXTRACTO = "panel.extracto";   // { reglas: lo aprendido de tus correcciones, ignorados: lo que quitaste, ultimo }
   const leerExtracto = () => ({ reglas: {}, ignorados: [], ...almacen.leer(CLAVE_EXTRACTO) });
@@ -2049,19 +2191,38 @@
   const huchaDeMov = m => m.hucha || huchaDeDinero();
 
   // Prepara la revisión: qué es nuevo, qué ya estaba, qué es un gasto fijo y qué categoría lleva cada cosa.
-  function prepararExtracto(movs, hucha) {
+  function prepararExtracto(movs, hucha, esTexto = false) {
     const dinero = leerDinero(), deHuchas = leerHucha(), { reglas, ignorados } = leerExtracto();
     const contar = l => l.reduce((m, k) => m.set(k, (m.get(k) || 0) + 1), new Map());
     const gastar = (m, k) => m.get(k) > 0 && m.set(k, m.get(k) - 1);
-    const yaImportados = contar([...dinero.filter(m => huchaDeMov(m) === hucha), ...deHuchas.filter(m => deHucha(m) === hucha)].map(m => m.banco).filter(Boolean)), quitados = contar(ignorados);
+    // Ya importados: primero los idénticos. Entre una captura y un archivo el texto cambia, así que también
+    // vale el mismo importe el mismo día (o hasta 3 días, si comparten alguna palabra).
+    const guardados = new Map();
+    for (const m of [...dinero.filter(m => huchaDeMov(m) === hucha), ...deHuchas.filter(m => deHucha(m) === hucha)]) if (m.banco) guardados.set(m.banco, [...(guardados.get(m.banco) || []), m]);
+    const quitados = contar(ignorados);
     const filas = [...movs].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((m, i) => {
       const tipo = m.importe < 0 ? "gasto" : "ingreso", comercio = comercioDe(m.concepto), clave = claveBanco(m);
       const f = { i, fecha: m.fecha, importe: Math.abs(m.importe), tipo, concepto: m.concepto, nombre: nombreBonito(conceptoLimpio(m.concepto)), comercio, clave, ...categoriaPara(tipo, comercio, m.concepto, reglas), contar: true, motivo: "" };
-      if (gastar(yaImportados, clave)) Object.assign(f, { contar: false, motivo: "ya importado" });
+      if (m.aviso) Object.assign(f, { aviso: m.aviso, segura: false });
+      if (guardados.get(clave)?.length) { guardados.get(clave).pop(); Object.assign(f, { contar: false, motivo: "ya importado" }); }
       else if (gastar(quitados, clave)) Object.assign(f, { contar: false, motivo: "lo quitaste la otra vez" });
       return f;
     });
     if (!filas.length) return filas;
+
+    // Se compara con la fecha y el nombre que dio el banco, no con los que pusiste tú.
+    const sobran = [...guardados.values()].flat().map(m => { const [fecha, , ...nombre] = m.banco.split("|"); return { m, fecha, nombre: nombre.join(" "), sale: m.tipo === "gasto" || m.tipo === "saco" }; }), palabras = t => new Set(sinTildes(t).match(/[A-Z]{4,}/g)?.filter(p => !/^(COMPRA|TARJETA|TARJ|PAGO|RECIBO|ADEUDO|TRANSFERENCIA|CARGO)$/.test(p)) || []);
+    const casi = [];
+    for (const f of filas) if (f.contar) for (const g of sobran) {
+      if ((!esTexto && !g.m.texto) || g.sale !== (f.tipo === "gasto") || Math.abs(g.m.importe - f.importe) >= 0.01) continue;
+      const dias = diasEntre(g.fecha, f.fecha);
+      if (dias === 0 || (dias <= 3 && !(esTexto && g.m.texto) && [...palabras(g.nombre)].some(p => palabras(f.concepto).has(p)))) casi.push({ f, g, dias });
+    }
+    for (const { f, g } of casi.sort((a, b) => a.dias - b.dias)) {
+      if (!f.contar || g.usado) continue;
+      g.usado = true;
+      Object.assign(f, { contar: false, motivo: `ya importado: «${g.m.concepto}»` });
+    }
 
     // Lo que ya habías apuntado a mano en esta hucha («Meto» o «Saco») no se apunta otra vez.
     const mismo = (m, f) => Math.abs(m.importe - f.importe) < 0.01 && diasEntre(m.fecha, f.fecha) <= 3;
@@ -2121,6 +2282,7 @@
     extractoFilas = [];
     $ext("error").textContent = "";
     $ext("inicio").hidden = false; $ext("revision").hidden = true; $ext("guardar").hidden = true;
+    $ext("texto").value = "";
     const huchas = leerHuchas();
     $ext("hucha").innerHTML = huchas.map(h => `<option value="${h.id}"${h.id === hucha ? " selected" : ""}>${esc(h.nombre)}</option>`).join("");
     $ext("hucha-fila").hidden = huchas.length < 2;
@@ -2135,21 +2297,24 @@
     const valor = f.fijo ? `fijo:${f.fijo}` : f.cat;
     const cats = f.tipo === "gasto" && f.cat === "Gastos fijos" && !f.fijo ? ["Gastos fijos", ...CATEGORIAS.gasto] : CATEGORIAS[f.tipo];
     const opcion = (v, t) => `<option value="${esc(v)}"${v === valor ? " selected" : ""}>${esc(t)}</option>`;
-    const nota = f.motivo || (f.fijoMes ? `gasto fijo${Math.abs(f.previsto - f.importe) >= 0.01 ? `, previsto ${euros(f.previsto)}` : ""}` : f.cat === TRASPASO && f.con ? `${f.tipo === "gasto" ? "hacia" : "desde"} «${f.con}»` : "");
+    const nota = f.motivo || f.aviso || (f.fijoMes ? `gasto fijo${Math.abs(f.previsto - f.importe) >= 0.01 ? `, previsto ${euros(f.previsto)}` : ""}` : f.cat === TRASPASO && f.con ? `${f.tipo === "gasto" ? "hacia" : "desde"} «${f.con}»` : "");
     return `<div class="ext-fila${f.contar ? "" : " fuera"}" data-fila="${f.i}">
       <input type="checkbox" aria-label="Apuntar ${esc(f.concepto)}"${f.contar ? " checked" : ""}>
       <span title="${esc(f.concepto)}"><span class="titulo">${esc(f.nombre)}</span><span class="sub">${fmtFecha.format(aFecha(f.fecha))}${nota ? ` · ${esc(nota)}` : ""}</span></span>
-      <span class="imp ${f.tipo}">${f.tipo === "ingreso" ? "+" : "−"}${euros(f.importe)}</span>
+      ${extractoDatos.texto ? `<button type="button" class="imp ${f.tipo}" data-signo title="Cambiar entre gasto e ingreso">${f.tipo === "ingreso" ? "+" : "−"}${euros(f.importe)}</button>` : `<span class="imp ${f.tipo}">${f.tipo === "ingreso" ? "+" : "−"}${euros(f.importe)}</span>`}
       <select aria-label="Categoría de ${esc(f.concepto)}">${cats.map(c => opcion(c, c)).join("")}${opcion(TRASPASO, "Entre mis cuentas")}${fijos.length ? `<optgroup label="Es un gasto fijo">${fijos.map(s => opcion(`fijo:${s.id}`, s.nombre)).join("")}</optgroup>` : ""}</select>
     </div>`;
   }
 
+  // ¿El saldo del banco es distinto del total que tiene ahora la hucha ese día?
+  const saldoPendiente = () => !!$ext("saldo")?.checked && !!redondear(extractoDatos.saldo.final - totalHasta(extractoHucha, extractoFilas[0].fecha));
   function resumenExtracto() {
     const van = extractoFilas.filter(f => f.contar), suma = filtro => van.filter(filtro).reduce((s, f) => s + f.importe, 0);
     const cuentas = van.filter(f => f.cat === TRASPASO).length, enlaces = extractoFilas.some(f => !f.contar && f.enlace);
+    const soloSaldo = !van.length && !enlaces && saldoPendiente();
     $ext("cifras").innerHTML = `<span class="chip"><b>${van.length}</b> para apuntar</span><span class="chip">Gastos <b>${euros(suma(f => f.tipo === "gasto" && f.cat !== TRASPASO))}</b></span><span class="chip">Ingresos <b>${euros(suma(f => f.tipo === "ingreso" && f.cat !== TRASPASO))}</b></span>${cuentas ? `<span class="chip"><b>${cuentas}</b> entre tus cuentas</span>` : ""}`;
-    $ext("guardar").textContent = van.length ? `Guardar ${van.length}` : enlaces ? "Guardar" : "Nada que guardar";
-    $ext("guardar").disabled = !van.length && !enlaces;
+    $ext("guardar").textContent = van.length ? `Guardar ${van.length}` : enlaces ? "Guardar" : soloSaldo ? "Guardar el saldo" : "Nada que guardar";
+    $ext("guardar").disabled = !van.length && !enlaces && !soloSaldo;
   }
 
   function pintarRevision() {
@@ -2164,12 +2329,13 @@
     $ext("inicio").hidden = true; $ext("revision").hidden = false; $ext("guardar").hidden = false;
     $ext("revision").innerHTML = `
       <p class="extracto-texto">Para la hucha <b style="color:var(--texto)">«${esc(h.nombre)}»</b>: ${plural(extractoFilas.length, "movimiento", "movimientos")} del ${fmtFecha.format(aFecha(fechas[0]))} al ${fmtFecha.format(aFecha(fechas.at(-1)))}. Aún no se ha guardado nada: quita la marca de lo que no quieras apuntar y cambia las categorías que no encajen.</p>
+      ${extractoDatos.texto ? `<p class="extracto-texto">Al copiar de una imagen puede confundirse algún número: repasa los importes. Si un gasto sale como ingreso, toca su importe. <button type="button" class="ver-mas" style="padding:0; text-decoration:underline" id="extracto-corregir">Corregir el texto</button></p>` : ""}
       <div class="resumen" id="extracto-cifras"></div>
       ${usaSaldo ? `<label class="ext-saldo"><input type="checkbox" id="extracto-saldo" checked><span>Dejar «${esc(h.nombre)}» con el saldo del banco: <b>${euros(saldo.final)}</b> a ${fmtFecha.format(aFecha(fechas.at(-1)))}.</span></label>`
-        : !saldo && !saldoMal ? `<p class="extracto-texto">El archivo no trae el saldo de la cuenta. Si el total de la hucha no coincide con tu banco, corrígelo después con «Ajustar total».</p>` : ""}
+        : !saldo && !saldoMal ? `<p class="extracto-texto">No viene el saldo de la cuenta. Si el total de la hucha no coincide con tu banco, corrígelo después con «Ajustar total».</p>` : ""}
       ${saldoMal ? `<p class="aviso">Los saldos del archivo no cuadran con los movimientos: puede que falte alguno. Compáralo con tu banco antes de guardar.</p>` : ""}
-      ${sinLeer ? `<p class="aviso">${plural(sinLeer, "línea del archivo no se ha entendido y no está", "líneas del archivo no se han entendido y no están")} en la lista. Compáralo con tu banco.</p>` : ""}
-      ${soloPositivos ? `<p class="aviso">Todos los movimientos salen como ${extractoFilas[0].tipo}s. Si es el extracto de una tarjeta, puede que estén al revés. <button type="button" class="ver-mas" style="padding:0; text-decoration:underline" id="extracto-signo">Darles la vuelta</button></p>` : ""}
+      ${sinLeer ? `<p class="aviso">${plural(sinLeer, "trozo no se ha entendido y no está", "trozos no se han entendido y no están")} en la lista. Compáralo con tu banco.</p>` : ""}
+      ${soloPositivos ? `<p class="aviso">Todos los movimientos salen como ${extractoFilas[0].tipo}s. ${extractoDatos.texto ? "Puede que el signo se haya perdido al copiar." : "Si es el extracto de una tarjeta, puede que estén al revés."} <button type="button" class="ver-mas" style="padding:0; text-decoration:underline" id="extracto-signo">Darles la vuelta</button></p>` : ""}
       ${grupo("Sin categoría clara", "No reconozco el comercio. Elige la categoría y la próxima vez la pondré sola. Si es dinero que pasas de una cuenta tuya a otra, elige «Entre mis cuentas».", dudas)}
       ${grupo("Entre tus cuentas", "Cambian el total de esta hucha, pero no cuentan como gasto ni como ingreso.", cuentas)}
       ${grupo("Gastos fijos", "Sustituyen al cobro automático de ese mes, con el importe real del banco. No se cuentan dos veces.", fijos)}
@@ -2178,15 +2344,32 @@
     resumenExtracto();
   }
 
+  function mostrarExtracto(leido) {
+    extractoDatos = leido; extractoHucha = $ext("hucha").value;
+    extractoFilas = prepararExtracto(leido.movs, extractoHucha, !!leido.texto);
+    pintarRevision();
+    $ext("dialogo").scrollTop = 0;
+  }
+
+  function cargarTexto() {
+    const texto = $ext("texto").value, error = $ext("error"); error.textContent = "";
+    if (!texto.trim()) { error.textContent = "Pega primero el texto de la captura."; $ext("texto").focus(); return; }
+    let leido; try { leido = leerTextoPegado(texto); } catch { leido = { movs: [] }; }
+    if (!leido.movs.length) { error.textContent = "No encuentro movimientos en ese texto. Tiene que llevar las fechas, los nombres y los importes; comprueba que se ha copiado todo."; return; }
+    mostrarExtracto(leido);
+  }
+  $ext("leer").addEventListener("click", cargarTexto);
+  $ext("texto").addEventListener("paste", e => {
+    if ([...e.clipboardData.items].some(i => i.type.startsWith("image/")) && !e.clipboardData.getData("text/plain")) $ext("error").textContent = "Has copiado la imagen, no su texto. Mira «¿Cómo copio el texto de una captura?».";
+    else $ext("error").textContent = "";
+  });
+
   async function cargarExtracto(archivo) {
     const error = $ext("error"); error.textContent = "";
     try {
       const leido = await leerExtractoArchivo(archivo);
       if (!leido.movs.length) { error.textContent = "No encuentro movimientos en ese archivo. Prueba a descargarlo en otro formato (Excel, TXT o Norma 43)."; return; }
-      extractoDatos = leido; extractoHucha = $ext("hucha").value;
-      extractoFilas = prepararExtracto(leido.movs, extractoHucha);
-      pintarRevision();
-      $ext("dialogo").scrollTop = 0;
+      mostrarExtracto(leido);
     } catch (e) {
       error.textContent = e.message === "pdf" ? "Es un PDF, y de un PDF no se leen bien los importes. Descárgalo en Excel, TXT o Norma 43."
         : e.message === "clave" ? "Ese Excel está protegido con contraseña. Ábrelo, quítasela y vuelve a probar."
@@ -2208,7 +2391,7 @@
 
   function guardarExtracto() {
     const van = extractoFilas.filter(f => f.contar), enlaces = extractoFilas.filter(f => !f.contar && f.enlace);
-    if (!van.length && !enlaces.length) return;
+    if (!van.length && !enlaces.length && !saldoPendiente()) return;
     const antes = { dinero: leerDinero(), hucha: leerHucha(), extracto: leerExtracto() }, lote = nuevoId(), hucha = extractoHucha;
     const reglas = { ...antes.extracto.reglas }, ignorados = [...antes.extracto.ignorados];
     for (const f of extractoFilas) {
@@ -2218,9 +2401,9 @@
       if (!f.contar && !f.motivo) ignorados.push(f.clave);
     }
     const dia = extractoFilas[0].fecha, primero = extractoFilas.at(-1).fecha, saldo = $ext("saldo")?.checked ? extractoDatos.saldo : null;
-    const comun = f => ({ id: nuevoId() + f.i, importe: f.importe, fecha: f.fecha, concepto: f.nombre.slice(0, 80), banco: f.clave, lote, hucha });
+    const comun = f => ({ id: nuevoId() + f.i, importe: f.importe, fecha: f.fecha, concepto: f.nombre.slice(0, 80), banco: f.clave, lote, hucha, ...(extractoDatos.texto && { texto: true }) });
     // Lo apuntado a mano se queda, pero anotado como de esta hucha. «enlace» permite volver atrás al quitar el extracto.
-    const enlazar = (l, donde) => l.map(m => { const f = enlaces.find(x => x.enlace.donde === donde && x.enlace.id === m.id); return f ? { ...m, hucha, banco: f.clave, enlace: { lote, hucha: m.hucha } } : m; });
+    const enlazar = (l, donde) => l.map(m => { const f = enlaces.find(x => x.enlace.donde === donde && x.enlace.id === m.id); return f ? { ...m, hucha, banco: f.clave, enlace: { lote, hucha: m.hucha }, ...(extractoDatos.texto && { texto: true }) } : m; });
     const parejas = new Set(van.filter(f => f.cat === TRASPASO && f.pareja).map(f => f.pareja));
     const aTraspaso = ({ cat, fijoMes, ...m }) => ({ ...m, tipo: m.tipo === "gasto" ? "saco" : "meto", hucha: huchaDeMov(m) });
     conHuchasAjustadas(() => {
@@ -2236,13 +2419,13 @@
       const diferencia = redondear(saldo.final - totalHasta(hucha, dia));
       if (diferencia) guardarHucha([...leerHucha(), { id: nuevoId(), tipo: "ajuste", importe: diferencia, fecha: dia, hucha, concepto: "Ajuste al saldo del banco", lote, saldo: true }]);
     }
-    almacen.guardar(CLAVE_EXTRACTO, { reglas, ignorados, ultimo: { lote, hucha, cuando: Date.now() } });
+    almacen.guardar(CLAVE_EXTRACTO, { reglas, ignorados, ultimo: van.length || enlaces.length ? { lote, hucha, cuando: Date.now() } : antes.extracto.ultimo });
     $ext("dialogo").close();
     const d = aFecha(dia);
     mesVisto = new Date(d.getFullYear(), d.getMonth(), 1); dineroVerTodo = false;
     anFecha = d; anModo = "mes"; anCat = null; huchaActiva = hucha; huchaAno = d.getFullYear();
     pintarDinero(); pintarHucha();
-    avisar(`Extracto guardado en «${huchaPorId(hucha).nombre}»: ${plural(van.length, "movimiento", "movimientos")}.`, () => {
+    avisar(van.length ? `Extracto guardado en «${huchaPorId(hucha).nombre}»: ${plural(van.length, "movimiento", "movimientos")}.` : `«${huchaPorId(hucha).nombre}» actualizada.`, () => {
       guardarDinero(antes.dinero); guardarHucha(antes.hucha); almacen.guardar(CLAVE_EXTRACTO, antes.extracto); pintarDinero();
     }, 15000);
   }
@@ -2256,7 +2439,7 @@
     const antes = { dinero: leerDinero(), hucha: leerHucha() }, { lote } = leerExtracto().ultimo;
     const quitar = l => l.filter(m => m.lote !== lote).map(m => {
       if (m.enlace?.lote !== lote) return m;
-      const { enlace, banco, hucha, ...resto } = m;
+      const { enlace, banco, hucha, texto, ...resto } = m;
       return { ...resto, ...(enlace.hucha && { hucha: enlace.hucha }) };
     });
     guardarDinero(quitar(antes.dinero));
@@ -2265,14 +2448,24 @@
     avisar("Extracto quitado.", () => { guardarDinero(antes.dinero); guardarHucha(antes.hucha); pintarDinero(); }, 15000);
   });
   $ext("revision").addEventListener("click", e => {
+    if (e.target.closest("#extracto-corregir")) { $ext("revision").hidden = true; $ext("guardar").hidden = true; $ext("inicio").hidden = false; $ext("texto").focus(); return; }
+    const signo = e.target.closest("[data-signo]");
+    if (signo) {
+      const caja = signo.closest("[data-fila]"), f = extractoFilas.find(x => x.i === +caja.dataset.fila), tipo = f.tipo === "gasto" ? "ingreso" : "gasto";
+      for (const k of ["fijo", "fijoMes", "con", "pareja", "tocada"]) delete f[k];
+      Object.assign(f, { tipo, ...categoriaPara(tipo, f.comercio, f.concepto, leerExtracto().reglas), clave: claveBanco({ fecha: f.fecha, importe: tipo === "gasto" ? -f.importe : f.importe, concepto: f.concepto }) });
+      caja.outerHTML = filaExtracto(f); resumenExtracto();
+      $ext("revision").querySelector(`[data-fila="${f.i}"] [data-signo]`)?.focus({ preventScroll: true });
+      return;
+    }
     if (!e.target.closest("#extracto-signo")) return;
     extractoDatos = { ...extractoDatos, saldo: null, saldoMal: false };
-    extractoFilas = prepararExtracto(extractoFilas.map(f => ({ fecha: f.fecha, importe: f.tipo === "gasto" ? f.importe : -f.importe, concepto: f.concepto })), extractoHucha);
+    extractoFilas = prepararExtracto(extractoFilas.map(f => ({ fecha: f.fecha, importe: f.tipo === "gasto" ? f.importe : -f.importe, concepto: f.concepto, aviso: f.aviso })), extractoHucha, !!extractoDatos.texto);
     pintarRevision();
   });
   $ext("revision").addEventListener("change", e => {
     const caja = e.target.closest("[data-fila]");
-    if (!caja) return;
+    if (!caja) return resumenExtracto();
     const f = extractoFilas.find(x => x.i === +caja.dataset.fila);
     const repintar = x => { const c = $ext("revision").querySelector(`[data-fila="${x.i}"]`); if (c) c.outerHTML = filaExtracto(x); };
     if (e.target.type === "checkbox") { f.contar = e.target.checked; repintar(f); }
@@ -3308,8 +3501,8 @@
     let lista = antes.filter(x => !(original?.traspaso && x.traspaso === original.traspaso && x.id !== original.id));
     const otra = (datos.tipo === "meto" || datos.tipo === "saco") && !form.querySelector("#hucha-traspaso-fila").hidden ? form.traspaso.value : "";
     // Si vino de un extracto, se conserva de cuál (para no volver a importarlo).
-    const { banco, lote, enlace } = original || {};
-    const mov = { id: huchaEditando || nuevoId(), ...datos, ...(banco && { banco, lote, enlace }) };
+    const { banco, lote, enlace, texto: deCaptura } = original || {};
+    const mov = { id: huchaEditando || nuevoId(), ...datos, ...(banco && { banco, lote, enlace, texto: deCaptura }) };
     if (otra) {
       mov.traspaso = original?.traspaso || nuevoId();
       const nombreAqui = huchaPorId(huchaDelFormulario)?.nombre ?? "", nombreOtra = huchaPorId(otra)?.nombre ?? "";
