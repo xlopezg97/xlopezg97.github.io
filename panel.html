@@ -1249,7 +1249,6 @@
     e.target.value = "";
   });
 
-  pintarAgenda();
 
   /* ---------- Utilidades: euros, fechas y avisos ---------- */
   const fmtEuros = (() => {
@@ -1460,7 +1459,6 @@
     }
   });
 
-  pintarVence();
 
   /* ---------- Dinero del mes ---------- */
   const CLAVE_DINERO = "panel.dinero";
@@ -1745,7 +1743,6 @@
   });
   tarjetaDinero.addEventListener("pointerleave", () => { const t = document.getElementById("dinero-tooltip"); if (t) t.hidden = true; });
 
-  pintarDinero();
 
   /* ---------- Extractos del banco: leer el archivo ---------- */
   const sinTildes = t => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
@@ -2843,7 +2840,6 @@
     }
   });
 
-  pintarHabitos();
 
   /* ---------- Salud ---------- */
   const CLAVE_SALUD = "panel.salud";
@@ -3076,7 +3072,6 @@
   });
   tarjetaSalud.addEventListener("pointerleave", () => tarjetaSalud.querySelectorAll(".tooltip").forEach(t => t.hidden = true));
 
-  pintarSalud();
 
   /* ---------- Suscripciones ---------- */
   const CLAVE_SUBS = "panel.suscripciones";
@@ -3237,7 +3232,6 @@
     if (editar) return abrirSubs(editar.dataset.editar);
   });
 
-  pintarSubs();
 
   /* ---------- Hucha ---------- */
   const CLAVE_HUCHA = "panel.hucha";
@@ -3746,7 +3740,6 @@
     if (ver && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirAjuste("ver", ver.dataset.verAjuste); }
   });
 
-  pintarHucha();
 
   /* ---------- Resumen del día (bajo el saludo) ---------- */
   function pintarResumen() {
@@ -3798,14 +3791,24 @@
 
     document.getElementById("resumen-hoy").innerHTML = lineas.join("");
   }
-  pintarResumen();
 
   /* ---------- Copia de seguridad ---------- */
   const CLAVE_ULTIMA_COPIA = "panel.ultimaCopia";
   const CLAVES_DATOS = [CLAVE_AGENDA, CLAVE_VENCE, CLAVE_DINERO, CLAVE_SUBS, CLAVE_HABITOS, CLAVE_SALUD, CLAVE_HUCHA, CLAVE_HUCHAS, CLAVE_EXTRACTO];
   let copiaPendiente = null;
 
-  function pintarTodo() { pintarAgenda(); pintarVence(); pintarDinero(); pintarSubs(); pintarHabitos(); pintarSalud(); pintarHucha(); pintarEstadoCopia(); }
+  // Las tarjetas se dibujan aquí, al entrar en un perfil, cuando todo el código ya está cargado (nunca antes).
+  // Si una falla, lo dice en su sitio y las demás siguen: un error no puede impedir entrar ni guardar una copia.
+  function pintarTodo() {
+    const tarjetas = { agenda: pintarAgenda, vence: pintarVence, dinero: pintarDinero, subs: pintarSubs, habitos: pintarHabitos, salud: pintarSalud, hucha: pintarHucha, analisis: pintarAnalisis };
+    for (const [id, pintar] of Object.entries(tarjetas)) {
+      try { pintar(); } catch (e) {
+        console.error(id, e);
+        document.getElementById(`${id}-cuerpo`).innerHTML = `<div class="vacio"><p>Esta tarjeta no se ha podido mostrar. Tus datos siguen guardados.</p></div>`;
+      }
+    }
+    for (const pintar of [pintarResumen, pintarEstadoCopia]) try { pintar(); } catch (e) { console.error(e); }
+  }
 
   function leerTodo(perfil = perfilActual) {
     const datos = {};
@@ -3928,7 +3931,6 @@
   // Cualquier cambio en los datos actualiza el aviso de la última copia.
   const guardarOriginal = almacen.guardar;
   almacen.guardar = (k, v) => { const ok = guardarOriginal(k, v); if (k !== CLAVE_ULTIMA_COPIA) setTimeout(() => { pintarEstadoCopia(); pintarResumen(); }); return ok; };
-  pintarEstadoCopia();
 
   /* ---------- Elegir perfil al entrar ---------- */
   function entrarComo(perfil) {
@@ -3949,7 +3951,6 @@
     boton.title = boton.ariaLabel = `${p.nombre} · Cambiar de perfil`;
     document.title = `Panel de vida · ${p.nombre}`;
     pintarTodo();
-    pintarResumen();
     document.body.classList.remove("eligiendo");
     window.scrollTo(0, 0);
   }
