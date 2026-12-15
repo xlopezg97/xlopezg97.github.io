@@ -429,7 +429,7 @@
   .mov .imp { font-variant-numeric: tabular-nums; font-size: 0.92rem; white-space: nowrap; }
   .mov .imp.ingreso { color: #3fb950; }
   .mov.previsto .titulo, .mov.previsto .imp { opacity: 0.6; }
-  .mov .etiqueta { border: 1px solid var(--borde); border-radius: 6px; padding: 0 5px; font-size: 0.72rem; }
+  .mov .etiqueta, .venc .etiqueta { border: 1px solid var(--borde); border-radius: 6px; padding: 0 5px; font-size: 0.72rem; }
   .segmento { display: grid; grid-template-columns: 1fr 1fr; background: #0f141b; border: 1px solid var(--borde); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
   .segmento label { position: relative; }
   .segmento input { position: absolute; opacity: 0; inset: 0; }
@@ -673,6 +673,7 @@
       </label>
     </div>
     <label class="campo">Próximo cobro<input type="date" name="fecha"></label>
+    <label class="campo">Categoría<select name="cat"></select></label>
     <p class="error" id="subs-error" role="alert"></p>
     <div class="acciones">
       <button type="button" class="boton peligro" id="subs-borrar" hidden>Borrar</button>
@@ -1464,7 +1465,7 @@
   /* ---------- Dinero del mes ---------- */
   const CLAVE_DINERO = "panel.dinero";
   const CATEGORIAS = {
-    gasto: ["Casa", "Comida", "Restaurantes", "Transporte", "Salud", "Ocio", "Ropa", "Compras", "Viajes", "Suscripciones", "Efectivo", "Impuestos y comisiones", "Otros"],
+    gasto: ["Casa", "Servicios", "Comida", "Restaurantes", "Transporte", "Salud", "Ocio", "Ropa", "Compras", "Viajes", "Suscripciones", "Seguros", "Educación", "Mascotas", "Préstamos", "Impuestos y comisiones", "Ahorro y donaciones", "Efectivo", "Otros"],
     ingreso: ["Nómina", "Extra", "Devoluciones", "Otros"]
   };
   const COLOR_INGRESOS = "#3987e5", COLOR_GASTOS = "#d95926";   // paleta validada para fondo oscuro
@@ -1586,8 +1587,8 @@
     const previstos = Math.round(delMes.filter(m => m.previsto).reduce((s, m) => s + m.importe, 0) * 100) / 100;
     const esActual = clave === claveMes(new Date());
 
-    const porCat = {};
-    for (const m of delMes.filter(m => m.tipo === "gasto")) porCat[m.cat] = (porCat[m.cat] || 0) + m.importe;
+    const porCat = {}, catDe = categorizador();
+    for (const m of delMes.filter(m => m.tipo === "gasto")) { const c = catDe(m); porCat[c] = (porCat[c] || 0) + m.importe; }
     const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
     const maxCat = cats.length ? cats[0][1] : 1;
     const barras = cats.length
@@ -1603,7 +1604,7 @@
     const listaMovs = movs.length
       ? `<ul class="lista" style="gap:0">${visibles.map(m => `
           <li class="mov${m.previsto ? " previsto" : ""}" ${m.auto ? `data-editar-fijo="${m.fijoId}"` : `data-editar="${m.id}"`} tabindex="0" role="button" aria-label="Editar ${esc(m.concepto || m.cat)}">
-            <span><span class="titulo">${esc(m.concepto || m.cat)}</span><br><span class="sub">${esc(fmtDiaMes.format(aFecha(m.fecha)).replace(".", ""))}${m.concepto ? " · " + esc(m.cat) : ""}${m.auto ? ` · <span class="etiqueta">${m.previsto ? "previsto" : "automático"}</span>` : ""}</span></span>
+            <span><span class="titulo">${esc(m.concepto || m.cat)}</span><br><span class="sub">${esc(fmtDiaMes.format(aFecha(m.fecha)).replace(".", ""))}${m.concepto ? " · " + esc(catDe(m)) : ""}${m.fijoMes ? ` · <span class="etiqueta">gasto fijo</span>` : ""}${m.auto ? ` · <span class="etiqueta">${m.previsto ? "previsto" : "automático"}</span>` : ""}</span></span>
             <span class="imp ${m.tipo}">${m.tipo === "ingreso" ? "+" : "−"}${euros(m.importe)}</span>
           </li>`).join("")}</ul>
         ${movs.length > 5 ? `<button class="ver-mas" data-ver-todo>${dineroVerTodo ? "Ver menos" : `Ver todos (${movs.length})`}</button>` : ""}`
@@ -1638,11 +1639,11 @@
       </div>`;
   }
 
-  function rellenarCategorias(tipo, elegida) {
+  function rellenarCategorias(tipo, elegida, catFijo) {
     const sel = document.getElementById("dinero-form").cat;
     // Si el movimiento tiene una categoría especial (p. ej. «Gastos fijos» de un extracto), se conserva.
     const lista = elegida && !CATEGORIAS[tipo].includes(elegida) ? [elegida, ...CATEGORIAS[tipo]] : CATEGORIAS[tipo];
-    sel.innerHTML = lista.map(c => `<option${c === elegida ? " selected" : ""}>${c}</option>`).join("");
+    sel.innerHTML = lista.map(c => `<option value="${c}"${c === elegida ? " selected" : ""}>${c === "Gastos fijos" && catFijo ? `Gasto fijo (${catFijo})` : c}</option>`).join("");
   }
 
   function abrirDinero(id) {
@@ -1654,7 +1655,7 @@
     document.getElementById("dinero-error").textContent = "";
     const tipo = m?.tipo ?? "gasto";
     form.tipo.value = tipo;
-    rellenarCategorias(tipo, m?.cat);
+    rellenarCategorias(tipo, m?.cat, m && categorizador()(m));
     form.importe.value = m ? m.importe.toFixed(2).replace(".", ",") : "";
     const hoy = new Date();
     form.fecha.value = m?.fecha ?? (claveMes(mesVisto) === claveMes(hoy) ? deFecha(hoy) : `${claveMes(mesVisto)}-01`);
@@ -2139,10 +2140,40 @@
     ["Salud", /SANITAS|ADESLAS|QUIRON|\bDKV\b|GENERAL OPTICA|\b(FARMACIA|FARMACIES|PARAFARMACIA|DENTAL|DENTISTA|CLINICA|HOSPITAL|OPTICA|FISIOTERAPIA|PSICOLOG[AO]|MEDICO|GIMNASIO|GYM|FITNESS)\b|BASIC.?FIT|\bDIR\b|MCFIT|VIVAGYM/],
     ["Ropa", /\bZARA\b|\bH ?& ?M\b|MANGO|PULL ?(&|AND) ?BEAR|BERSHKA|STRADIVARIUS|MASSIMO DUTTI|OYSHO|PRIMARK|UNIQLO|\bNIKE\b|ADIDAS|SPRINGFIELD|CORTEFIEL|SHEIN|ZALANDO|KIABI|LEFTIES|\b(CALZADOS|ZAPATERIA|MODA)\b/],
     ["Ocio", /TICKETMASTER|ENTRADAS|CINESA|YELMO|\bFNAC\b|CASA DEL LIBRO|\bSTEAM\b|\b(CINE|CINES|TEATRO|TEATRE|MUSEO|MUSEU|CONCIERTO|DISCOTECA|LOTERIA|LLIBRERIA|LIBRERIA|BOWLING)\b/],
-    ["Casa", /ENDESA|IBERDROLA|NATURGY|HOLALUZ|TOTALENERGIES|OCTOPUS|AIGUES|\bAGUAS?\b|CANAL DE ISABEL|MOVISTAR|TELEFONICA|VODAFONE|ORANGE|MASMOVIL|YOIGO|\bDIGI\b|PEPEPHONE|LOWI|\bO2\b|JAZZTEL|IKEA|LEROY|BRICO|CONFORAMA|MAPFRE|\bAXA\b|ALLIANZ|MUTUA|\b(ALQUILER|LLOGUER|HIPOTECA|COMUNIDAD|COMUNITAT|FERRETERIA|SEGUROS?)\b/],
+    ["Servicios", /ENDESA|IBERDROLA|NATURGY|HOLALUZ|TOTALENERGIES|OCTOPUS|AIGUES|\bAGUAS?\b|CANAL DE ISABEL|MOVISTAR|TELEFONICA|VODAFONE|ORANGE|MASMOVIL|YOIGO|\bDIGI\b|PEPEPHONE|LOWI|\bO2\b|JAZZTEL/],
+    ["Seguros", /MAPFRE|\bAXA\b|ALLIANZ|MUTUA|GENERALI|LINEA DIRECTA|\bSEGUROS?\b/],
+    ["Casa", /IKEA|LEROY|BRICO|CONFORAMA|\b(ALQUILER|LLOGUER|HIPOTECA|COMUNIDAD|COMUNITAT|FERRETERIA)\b/],
     ["Compras", /AMAZON|\bAMZN\b|ALIEXPRESS|EL CORTE INGLES|MEDIA ?MARKT|PCCOMPONENTES|DECATHLON|WALLAPOP|VINTED|\bTEMU\b|\bEBAY\b|\bAPPLE\b|\bTIGER\b|\bTEDI\b|\bACTION\b|MIRAVIA|PAYPAL/]
   ];
   const REGLAS_INGRESO = [["Nómina", /NOMINA|\bSALARIO\b|PENSION|PRESTACION|\bSEPE\b/], ["Devoluciones", /DEVOLUCION|ABONO COMPRA|REEMBOLSO|ANULACION/]];
+  /* Categoría de cada gasto fijo según su nombre. Gana la primera regla que encaje; si ninguna, valen las de los extractos. */
+  const REGLAS_FIJOS = [
+    ["Ahorro y donaciones", /\b(AHORROS?|ESTALVIS?|PLAN DE PENSIONES|PENSIONES|INVERSION(ES)?|FONDO|DONACION|DONATIVO|ONG|CRUZ ROJA|UNICEF|CARITAS|GREENPEACE|ACNUR|OXFAM|APADRINA\w*)\b|MEDICOS SIN FRONTERAS|SAVE THE/],
+    ["Suscripciones", /NETFLIX|SPOTIFY|\bHBO\b|\bMAX\b|DISNEY|PRIME|\bDAZN\b|FILMIN|YOUTUBE|ICLOUD|DROPBOX|GOOGLE ONE|CHATGPT|OPENAI|CLAUDE|\bCANVA\b|OFFICE|MICROSOFT|ADOBE|PLAY ?STATION|PS ?PLUS|GAME ?PASS|\bXBOX\b|NINTENDO|TWITCH|PATREON|AUDIBLE|KINDLE|CRUNCHYROLL|MOVISTAR ?PLUS|APPLE (TV|MUSIC)|\b(SUSCRIPCION(ES)?|SUBSCRIPCIO|REVISTA|PERIODICO|DIARIO|PRENSA|STREAMING|MUSICA|NUBE)\b/],
+    ["Seguros", /\b(SEGUROS?|ASSEGURANCES?|POLIZAS?|MAPFRE|AXA|ALLIANZ|MUTUA|GENERALI|ZURICH|LINEA DIRECTA|REALE|OCASO|SANTA LUCIA|DECESOS)\b/],
+    ["Mascotas", /\b(PERR[OA]S?|GAT[OA]S?|GOS|GATS?|VETERINARI[OA]?|PIENSO|MASCOTAS?)\b/],
+    ["Educación", /\b(COLEGIO|COLE|ESCUELA|ESCOLA|GUARDERIA|LLAR D'INFANTS|INSTITUTO|UNIVERSIDAD|UNIVERSITAT|UOC|UNED|MASTER|MATRICULA|CURSOS?|ACADEMIA|INGLES|IDIOMAS?|CLASES|CLASSES|EXTRAESCOLAR(ES)?|AMPA|AFA|DUOLINGO|LIBROS)\b/],
+    ["Impuestos y comisiones", /\b(IMPUESTOS?|IMPOSTOS?|IBI|IVTM|IVA|IRPF|HACIENDA|TASAS?|TAXA|BASURAS?|ESCOMBRARIES|VADO|GUAL|AUTONOMOS?|SEGURIDAD SOCIAL|COMISION(ES)?|GESTORIA|GESTOR)\b/],
+    ["Préstamos", /\b(PRESTAMOS?|PRESTEC|CREDITO|CREDIT|FINANCIACION|FINANCIADO|LETRA|LETRAS|PLAZOS|TERMINIS|COFIDIS|CETELEM|DEUDA)\b/],
+    ["Transporte", /\b(GASOLINA|BENZINA|DIESEL|GASOIL|COMBUSTIBLE|COCHE|COTXE|MOTO|PARKING|PARQUING|GARAJE|GARATGE|APARCAMIENTO|RENTING|PEAJES?|METRO|TREN|BUS|AUTOBUS|TRANSPORTE?S?|RENFE|RODALIES|CERCANIAS|TMB|BICING|BICI|PATINETE|ITV|TALLER|VIA ?T)\b|T-?(USUAL|JOVE|CASUAL|MOBILITAT)/],
+    ["Servicios", /\b(LUZ|LLUM|ELECTRICIDAD|ELECTRICITAT|GAS|AGUA|AIGUA|AIGUES|INTERNET|WIFI|FIBRA|MOVIL(ES)?|MOBIL|TELEFONO|TELEFON|TELEFONIA|TARIFA|ENDESA|IBERDROLA|NATURGY|HOLALUZ|TOTALENERGIES|OCTOPUS|NEDGIA|MOVISTAR|TELEFONICA|VODAFONE|ORANGE|MASMOVIL|YOIGO|DIGI|PEPEPHONE|LOWI|O2|JAZZTEL|FINETWORK|SIMYO)\b/],
+    ["Casa", /\b(ALQUILER|LLOGUER|HIPOTECA|COMUNIDAD|COMUNITAT|PISO|PIS|CASA|VIVIENDA|HABITACION|TRASTERO|ALARMA|SECURITAS|PROSEGUR|LIMPIEZA|NETEJA|CALDERA|MUEBLES|JARDIN|IKEA)\b/],
+    ["Salud", /\b(GIMNASIO|GIMNAS|GYM|GIM|FITNESS|CROSSFIT|YOGA|PILATES|PADEL|TENIS|PISCINA|DEPORTE|ESPORT|MEDICO|METGE|DENTISTA|ORTODONCIA|BRACKETS|FARMACIA|PSICOLOG[OA]|TERAPIA|FISIO|FISIOTERAPIA|LENTILLAS|GAFAS|SANITAS|ADESLAS|DKV|QUIRON|ASISA|DIR|BASIC ?FIT|MCFIT|VIVAGYM)\b/],
+    ["Ropa", /\b(ROPA|ROBA|ZAPATOS|CALZADO|VESTIR|TINTORERIA|UNIFORMES?)\b/],
+    ["Comida", /\b(COMIDA|MENJAR|COMPRA|SUPER|SUPERMERCADO|MERCADONA|COMEDOR|MENJADOR|HELLOFRESH|FRUTA|VERDURA|CESTA)\b/],
+    ["Ocio", /\b(LOTERIA|ABONO|SOCIO|SOCI|CLUB|PENYA|PENA|TEATRO|CINE|FUTBOL|HOBBY)\b/]
+  ];
+  function categoriaFijo(nombre) {
+    const t = sinTildes(nombre);
+    return ([...REGLAS_FIJOS, ...REGLAS_GASTO].find(([, r]) => r.test(t)) || ["Otros"])[0];
+  }
+  const catDeFijo = s => s.cat || categoriaFijo(s.nombre);
+  // Devuelve una función que da la categoría de un movimiento: los cobros fijos van a la suya («Luz» → Servicios).
+  function categorizador() {
+    const fijos = new Map((almacen.leer("panel.suscripciones") || []).map(s => [s.id, catDeFijo(s)]));
+    return m => m.cat !== "Gastos fijos" ? m.cat : fijos.get(m.fijoId || m.fijoMes?.slice(5, -8)) || categoriaFijo(m.concepto);
+  }
+
   // Nombres habituales en el banco de los gastos fijos más comunes.
   const PISTAS_FIJOS = [
     [/\bLUZ\b|ELECTRICIDAD/, /ENDESA|IBERDROLA|NATURGY|HOLALUZ|TOTALENERGIES|OCTOPUS|REPSOL.*(LUZ|ELECTRICIDAD)|ENERGIA|ELECTRIC/],
@@ -2500,11 +2531,12 @@
   function gastosHechos(desde, hasta) {
     const hoy = deFecha(new Date()), fin = hasta < hoy ? hasta : hoy;
     const nombres = Object.fromEntries((almacen.leer("panel.suscripciones") || []).map(s => [s.id, s.nombre]));
+    const catDe = categorizador();
     const lista = [...leerDinero().filter(m => m.tipo === "gasto"), ...sacadoDeHuchas()];
     const d = aFecha(desde);
     for (let mes = new Date(d.getFullYear(), d.getMonth(), 1); deFecha(mes) <= fin; mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1)) lista.push(...cobrosFijosDelMes(claveMes(mes)));
     return lista.filter(m => m.fecha >= desde && m.fecha <= fin).map(m => ({
-      fecha: m.fecha, importe: m.importe, cat: m.cat,
+      fecha: m.fecha, importe: m.importe, cat: catDe(m),
       // Un cobro fijo lleva siempre su nombre («Luz»), venga del banco o sea automático.
       comercio: (m.fijoMes && nombres[m.fijoMes.slice(5, -8)]) || (m.auto ? m.concepto : m.concepto ? nombreBonito(comercioDe(m.concepto)) : m.cat)
     }));
@@ -3101,11 +3133,20 @@
         <li class="venc sin-check${s.dias <= 7 ? " pronto-subs" : ""}">
           <div class="venc-fecha" title="${fmtFecha.format(s.prox)}"><span class="d">${s.prox.getDate()}</span><span class="m">${fmtMesCorto.format(s.prox).replace(".", "")}</span></div>
           <button class="venc-info" data-editar="${s.id}" aria-label="Editar ${esc(s.nombre)}">
-            <span class="titulo">${esc(s.nombre)}</span><span class="sub">${cuando} · ${TEXTO_CADA[s.cada]}</span>
+            <span class="titulo">${esc(s.nombre)} <span class="etiqueta">${esc(catDeFijo(s))}</span></span><span class="sub">${cuando} · ${TEXTO_CADA[s.cada]}</span>
           </button>
           <span class="venc-importe">${euros(s.importe)}</span>
         </li>`;
     };
+
+    // Cuánto se va al mes en cada categoría, y qué gastos hay dentro.
+    const grupos = new Map();
+    for (const s of porCoste) { const c = catDeFijo(s), g = grupos.get(c) || { nombre: c, total: 0, dentro: [] }; g.total += s.alMes; g.dentro.push(s.nombre); grupos.set(c, g); }
+    const categorias = [...grupos.values()].sort((a, b) => b.total - a.total);
+    const barraCat = g => `
+        <li class="cat"><span>${esc(g.nombre)}<span class="pct">${g.total / alMes < 0.01 ? "&lt;1" : Math.round((g.total / alMes) * 100)} %</span></span><span>${euros(g.total)}</span>
+          <span class="barra"><span style="width:${(g.total / categorias[0].total) * 100}%"></span></span>
+          <span class="an-var">${esc(g.dentro.join(", "))}</span></li>`;
 
     const maxMes = porCoste[0].alMes || 1;
     const barra = s => `
@@ -3124,8 +3165,17 @@
       </div>
       <p class="subtitulo">De más caro a más barato${proximos30 ? ` · ${euros(proximos30)} se cobran en 30 días` : ""}</p>
       ${desplegable(porCoste, fila, "lista")}
+      <p class="subtitulo">Por categoría (al mes)</p>
+      ${plegable("subs-categorias", categorias, barraCat, "cats", "", VISIBLES)}
       ${barras}`;
   }
+
+  // «Automática» enseña la categoría que sale del nombre mientras lo escribes.
+  function pintarCatAutomatica() {
+    const form = document.getElementById("subs-form"), nombre = form.nombre.value.trim();
+    form.cat.options[0].textContent = nombre ? `Automática: ${categoriaFijo(nombre)}` : "Automática, según el nombre";
+  }
+  document.getElementById("subs-form").nombre.addEventListener("input", pintarCatAutomatica);
 
   function abrirSubs(id) {
     const form = document.getElementById("subs-form");
@@ -3137,6 +3187,9 @@
     form.nombre.value = s?.nombre ?? "";
     form.importe.value = s ? s.importe.toFixed(2).replace(".", ",") : "";
     form.cada.value = String(s?.cada ?? 1);
+    form.cat.innerHTML = `<option value=""></option>` + CATEGORIAS.gasto.map(c => `<option>${c}</option>`).join("");
+    form.cat.value = s?.cat ?? "";
+    pintarCatAutomatica();
     form.fecha.value = s ? deFecha(proximoCobro(s)) : deFecha(new Date());
     document.getElementById("subs-dialogo").showModal();
     form.nombre.focus();
@@ -3157,6 +3210,7 @@
     // «desde»: primer cobro que cuenta en «Dinero del mes». Al editar se conserva, para no borrar meses pasados.
     datos.desde = original ? (original.desde || original.fecha) : fecha;
     if (fecha < datos.desde) datos.desde = fecha;
+    if (form.cat.value) datos.cat = form.cat.value;
     if (subsEditando) {
       const i = lista.findIndex(x => x.id === subsEditando);
       if (i >= 0) lista[i] = { id: subsEditando, ...datos };
