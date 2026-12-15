@@ -1,7 +1,7 @@
 {
   "name": "Panel de vida",
   "short_name": "Panel",
-  "description": "Agenda, vencimientos, dinero, hucha, hábitos y salud de un vistazo.",
+  "description": "Agenda, vencimientos, dinero y huchas de un vistazo.",
   "lang": "es-ES",
   "start_url": "./panel.html",
   "scope": "./",

@@ -25,8 +25,6 @@
     --vence: #f0883e;
     --dinero: #3fb950;
     --subs: #bc8cff;
-    --habitos: #f2cc60;
-    --salud: #ff7b93;
     --hucha: #39c5cf;
     --radio: 16px;
   }
@@ -253,7 +251,7 @@
   .ver-mas { all: unset; cursor: pointer; color: var(--color); font-size: 0.88rem; text-align: center; padding: 8px 0 0; }
 
   /* Dinero del mes */
-  @media (min-width: 720px) { .ancha { grid-column: span 2; } }
+  @media (min-width: 720px) { .ancha { grid-column: 1 / -1; } }
   .dinero-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 24px; flex: 1; }
   .mes-nav { display: flex; align-items: center; gap: 4px; margin-left: auto; }
   .mes-nav span { font-size: 0.9rem; min-width: 9.5em; text-align: center; }
@@ -348,52 +346,12 @@
   .balance .pos { color: #3fb950; }
   .balance .neg { color: #f85149; }
 
-  /* Hábitos */
+  /* Barra de progreso (metas de las huchas) */
   .progreso { margin-bottom: 12px; }
   .progreso .texto { font-size: 0.9rem; margin-bottom: 6px; }
   .progreso .texto b { font-size: 1.15rem; }
   .progreso .pista { height: 8px; border-radius: 4px; background: #0f141b; overflow: hidden; }
   .progreso .pista span { display: block; height: 100%; border-radius: 4px; background: var(--color); transition: width 0.3s; }
-  .habito { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; background: #0f141b; border-radius: 10px; padding: 8px 10px; }
-  .marca {
-    width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
-    border: 2px solid var(--borde); background: transparent; color: transparent;
-    display: grid; place-items: center; transition: background 0.15s, border-color 0.15s;
-  }
-  .marca:hover { border-color: var(--color); }
-  .marca svg { width: 20px; height: 20px; }
-  .marca.hecho-hoy { background: var(--color); border-color: var(--color); color: #0d1117; }
-  .habito .cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  .habito .racha { font-size: 0.78rem; color: var(--suave); white-space: nowrap; }
-  .habito .racha.activa { color: var(--color); }
-  .objetivo-semana { font-size: 0.8rem; color: var(--suave); margin-top: 2px; }
-  .objetivo-semana b { color: var(--texto); }
-  .objetivo-semana.cumplido { color: var(--color); }
-  .objetivo-semana.cumplido b { color: var(--color); }
-  .semanita { display: flex; gap: 4px; margin-top: 5px; }
-  .punto-dia {
-    width: 26px; height: 22px; border-radius: 6px; cursor: pointer; padding: 0;
-    border: 1px solid var(--borde); background: transparent; color: var(--suave);
-    font: inherit; font-size: 0.68rem; line-height: 1;
-  }
-  .punto-dia.si { background: color-mix(in srgb, var(--color) 75%, transparent); border-color: transparent; color: #0d1117; font-weight: 600; }
-  .punto-dia.hoy { outline: 1px solid var(--texto); outline-offset: 1px; }
-  .mapa { display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; gap: 3px; }
-  .mapa-envoltura { display: grid; grid-template-columns: auto 1fr; gap: 6px; }
-  .mapa-dias { display: grid; grid-template-rows: repeat(7, 1fr); gap: 3px; font-size: 0.62rem; color: #898781; }
-  .mapa-dias span { display: flex; align-items: center; }
-  .celda { aspect-ratio: 1; border-radius: 3px; background: #0f141b; min-width: 0; }
-  .celda.futuro { background: transparent; }
-  .mapa-leyenda { display: flex; align-items: center; gap: 3px; justify-content: flex-end; font-size: 0.72rem; color: #898781; margin-top: 6px; }
-  .mapa-leyenda .celda { width: 10px; }
-
-  /* Salud */
-  .salud-hoy { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 4px; }
-  @media (max-width: 520px) { .salud-hoy { grid-template-columns: 1fr 1fr; } }
-  .salud-hoy .val { font-size: 1.05rem; }
-  .salud-hoy .nota { font-size: 0.75rem; color: var(--suave); font-weight: 400; }
-  .salud-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 24px; }
-  .segmento.escala { grid-template-columns: repeat(5, 1fr); }
   .ayuda-escala { font-size: 0.75rem; color: var(--suave); margin: -8px 0 12px; display: flex; justify-content: space-between; }
 
   /* Suscripciones */
@@ -526,24 +484,6 @@
       <div id="subs-cuerpo" style="display:flex; flex-direction:column; flex:1"></div>
     </section>
 
-    <section class="tarjeta" style="--color: var(--habitos)" id="habitos">
-      <div class="cabecera">
-        <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12l5 5L20 6"/></svg></div>
-        <h2>Hábitos</h2>
-        <button class="boton" id="habitos-anadir" hidden>Añadir</button>
-      </div>
-      <div id="habitos-cuerpo" style="display:flex; flex-direction:column; flex:1"></div>
-    </section>
-
-    <section class="tarjeta ancha" style="--color: var(--salud)" id="salud">
-      <div class="cabecera">
-        <div class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg></div>
-        <h2>Salud</h2>
-        <button class="boton" id="salud-anadir" hidden>Apuntar hoy</button>
-      </div>
-      <div id="salud-cuerpo" style="display:flex; flex-direction:column; flex:1"></div>
-    </section>
-  </main>
 
   <footer>
     <button class="boton" id="copia-abrir">Copia de seguridad</button>
@@ -679,68 +619,6 @@
       <button type="button" class="boton peligro" id="subs-borrar" hidden>Borrar</button>
       <span style="flex:1"></span>
       <button type="button" class="boton secundario" id="subs-cancelar">Cancelar</button>
-      <button type="submit" class="boton principal">Guardar</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog class="dialogo" id="habitos-dialogo" style="--color: var(--habitos)">
-  <form id="habitos-form" novalidate>
-    <h3 id="habitos-form-titulo">Añadir hábito</h3>
-    <label class="campo">Qué hábito<input name="nombre" maxlength="40" placeholder="Ej.: Leer 20 minutos, beber 2 litros de agua…" autocomplete="off"></label>
-    <label class="campo">Objetivo
-      <select name="objetivo">
-        <option value="7">Cada día</option>
-        <option value="6">6 veces por semana</option>
-        <option value="5">5 veces por semana</option>
-        <option value="4">4 veces por semana</option>
-        <option value="3">3 veces por semana</option>
-        <option value="2">2 veces por semana</option>
-        <option value="1">1 vez por semana</option>
-      </select>
-    </label>
-    <p class="error" id="habitos-error" role="alert"></p>
-    <div class="acciones">
-      <button type="button" class="boton peligro" id="habitos-borrar" hidden>Borrar</button>
-      <span style="flex:1"></span>
-      <button type="button" class="boton secundario" id="habitos-cancelar">Cancelar</button>
-      <button type="submit" class="boton principal">Guardar</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog class="dialogo" id="salud-dialogo" style="--color: var(--salud)">
-  <form id="salud-form" novalidate>
-    <h3 id="salud-form-titulo">Apuntar el día</h3>
-    <label class="campo">Día<input type="date" name="fecha"></label>
-    <label class="campo">Horas dormidas<input name="sueno" inputmode="decimal" placeholder="Ej.: 7,5 o 7:30" autocomplete="off"></label>
-    <div class="fila">
-      <label class="campo">Ejercicio (minutos)<input name="min" inputmode="numeric" placeholder="Ej.: 30" autocomplete="off"></label>
-      <label class="campo">Pasos<input name="pasos" inputmode="numeric" placeholder="Ej.: 8000" autocomplete="off"></label>
-    </div>
-    <div class="campo" style="margin-bottom:12px">Ánimo</div>
-    <div class="segmento escala" role="radiogroup" aria-label="Ánimo del 1 al 5" style="margin-top:-8px">
-      <label><input type="radio" name="animo" value="1"><span>1</span></label>
-      <label><input type="radio" name="animo" value="2"><span>2</span></label>
-      <label><input type="radio" name="animo" value="3"><span>3</span></label>
-      <label><input type="radio" name="animo" value="4"><span>4</span></label>
-      <label><input type="radio" name="animo" value="5"><span>5</span></label>
-    </div>
-    <div class="ayuda-escala"><span>1 = muy bajo</span><span>5 = muy alto</span></div>
-    <div class="campo" style="margin-bottom:12px">Energía</div>
-    <div class="segmento escala" role="radiogroup" aria-label="Energía del 1 al 5" style="margin-top:-8px">
-      <label><input type="radio" name="energia" value="1"><span>1</span></label>
-      <label><input type="radio" name="energia" value="2"><span>2</span></label>
-      <label><input type="radio" name="energia" value="3"><span>3</span></label>
-      <label><input type="radio" name="energia" value="4"><span>4</span></label>
-      <label><input type="radio" name="energia" value="5"><span>5</span></label>
-    </div>
-    <div class="ayuda-escala"><span>Toca otra vez para quitarlo</span><span></span></div>
-    <p class="error" id="salud-error" role="alert"></p>
-    <div class="acciones">
-      <button type="button" class="boton peligro" id="salud-borrar" hidden>Borrar día</button>
-      <span style="flex:1"></span>
-      <button type="button" class="boton secundario" id="salud-cancelar">Cancelar</button>
       <button type="submit" class="boton principal">Guardar</button>
     </div>
   </form>
@@ -2671,411 +2549,6 @@
   });
   tarjetaAnalisis.addEventListener("pointerleave", () => { const t = tarjetaAnalisis.querySelector(".tooltip"); if (t) t.hidden = true; });
 
-  /* ---------- Hábitos ---------- */
-  const CLAVE_HABITOS = "panel.habitos";
-  const NIVELES = ["#0f141b", "color-mix(in srgb, var(--habitos) 28%, #0f141b)", "color-mix(in srgb, var(--habitos) 52%, #0f141b)", "color-mix(in srgb, var(--habitos) 76%, #0f141b)", "var(--habitos)"];
-  let habitosEditando = null;
-  const leerHabitos = () => almacen.leer(CLAVE_HABITOS) || { lista: [], hechos: {} };
-  const guardarHabitos = d => { if (!almacen.guardar(CLAVE_HABITOS, d)) avisar("Este navegador no deja guardar: los cambios se perderán al cerrar."); };
-  const hecho = (d, id, dia) => (d.hechos[dia] || []).includes(id);
-
-  // Días seguidos cumpliendo un hábito (si hoy aún no está hecho, cuenta desde ayer).
-  function racha(d, id) {
-    let dia = inicioDia(new Date());
-    if (!hecho(d, id, deFecha(dia))) dia = inicioDia(dia, -1);
-    let n = 0;
-    while (hecho(d, id, deFecha(dia)) && n < 3660) { n++; dia = inicioDia(dia, -1); }
-    return n;
-  }
-
-  // Objetivo semanal: 7 = cada día; 1 a 6 = veces por semana (semana de lunes a domingo).
-  const objetivo = h => h.objetivo || 7;
-  const lunesDe = dia => inicioDia(dia, -((dia.getDay() + 6) % 7));
-  const vecesSemana = (d, id, lunes) => {
-    let n = 0;
-    for (let i = 0; i < 7; i++) if (hecho(d, id, deFecha(inicioDia(lunes, i)))) n++;
-    return n;
-  };
-  // Semanas seguidas cumpliendo el objetivo (si esta semana aún no se ha cumplido, cuenta desde la anterior).
-  function rachaSemanal(d, h) {
-    let lunes = lunesDe(inicioDia(new Date()));
-    if (vecesSemana(d, h.id, lunes) < objetivo(h)) lunes = inicioDia(lunes, -7);
-    let n = 0;
-    while (vecesSemana(d, h.id, lunes) >= objetivo(h) && n < 520) { n++; lunes = inicioDia(lunes, -7); }
-    return n;
-  }
-
-  function mapaHabitos(d) {
-    const hoy = inicioDia(new Date());
-    const lunes = inicioDia(hoy, -((hoy.getDay() + 6) % 7) - 7 * 11);
-    let celdas = "";
-    for (let i = 0; i < 84; i++) {
-      const dia = inicioDia(lunes, i), clave = deFecha(dia);
-      if (dia > hoy) { celdas += `<span class="celda futuro"></span>`; continue; }
-      const activos = d.lista.filter(h => h.creado <= clave);
-      const n = activos.filter(h => hecho(d, h.id, clave)).length;
-      const f = activos.length ? n / activos.length : 0;
-      const nivel = f === 0 ? 0 : Math.min(4, Math.ceil(f * 4));
-      const texto = `${mayus(fmtDiaLargo.format(dia))}: ${activos.length ? `${n} de ${activos.length}` : "sin hábitos"}`;
-      celdas += `<span class="celda" style="background:${NIVELES[nivel]}" title="${texto}"></span>`;
-    }
-    const dias = ["L", "", "X", "", "V", "", "D"].map(x => `<span>${x}</span>`).join("");
-    return `
-      <p class="subtitulo">Últimas 12 semanas</p>
-      <div class="mapa-envoltura" role="img" aria-label="Mapa de hábitos de las últimas 12 semanas: cuanto más intenso el color, más hábitos cumplidos ese día.">
-        <div class="mapa-dias">${dias}</div>
-        <div class="mapa">${celdas}</div>
-      </div>
-      <div class="mapa-leyenda">Menos ${NIVELES.map(c => `<span class="celda" style="background:${c}"></span>`).join("")} Más</div>`;
-  }
-
-  function pintarHabitos() {
-    const cuerpo = document.getElementById("habitos-cuerpo");
-    const d = leerHabitos();
-    document.getElementById("habitos-anadir").hidden = !d.lista.length;
-
-    if (!d.lista.length) {
-      cuerpo.innerHTML = `
-        <div class="vacio">
-          <p>Añade los hábitos que quieres cuidar (leer, caminar, beber agua…) y márcalos cada día.</p>
-          <div><button class="boton" data-anadir>Añadir el primero</button></div>
-        </div>`;
-      return;
-    }
-
-    const hoy = inicioDia(new Date()), claveHoy = deFecha(hoy), lunesHoy = lunesDe(hoy);
-    const diarios = d.lista.filter(h => objetivo(h) === 7), semanales = d.lista.filter(h => objetivo(h) < 7);
-    const hechosHoy = diarios.filter(h => hecho(d, h.id, claveHoy)).length;
-    const semanalesCumplidos = semanales.filter(h => vecesSemana(d, h.id, lunesHoy) >= objetivo(h)).length;
-    const iniciales = ["D", "L", "M", "X", "J", "V", "S"];
-
-    const filas = d.lista.map(h => {
-      const siHoy = hecho(d, h.id, claveHoy), semanal = objetivo(h) < 7;
-      const r = semanal ? rachaSemanal(d, h) : racha(d, h.id);
-      const veces = vecesSemana(d, h.id, lunesHoy), cumplido = semanal && veces >= objetivo(h);
-      const textoRacha = r ? (semanal ? plural(r, "semana seguida", "semanas seguidas") : plural(r, "día seguido", "días seguidos")) : "Sin racha";
-      const lineaSemana = semanal
-        ? `<div class="objetivo-semana${cumplido ? " cumplido" : ""}">Esta semana: <b>${veces} de ${objetivo(h)}</b>${cumplido ? " · ¡Objetivo cumplido!" : ` · ${plural(objetivo(h), "vez", "veces")} por semana`}</div>` : "";
-      let semana = "";
-      for (let i = -6; i <= 0; i++) {
-        const dia = inicioDia(hoy, i), clave = deFecha(dia), si = hecho(d, h.id, clave);
-        semana += `<button class="punto-dia${si ? " si" : ""}${i === 0 ? " hoy" : ""}" data-marcar="${h.id}" data-dia="${clave}"
-          aria-pressed="${si}" aria-label="${esc(h.nombre)}, ${fmtDiaLargo.format(dia)}">${iniciales[dia.getDay()]}</button>`;
-      }
-      return `
-        <li class="habito">
-          <button class="marca${siHoy ? " hecho-hoy" : ""}" data-marcar="${h.id}" data-dia="${claveHoy}" aria-pressed="${siHoy}" aria-label="${esc(h.nombre)}: hecho hoy">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg>
-          </button>
-          <div>
-            <div class="cab">
-              <button class="venc-info" data-editar="${h.id}"><span class="titulo">${esc(h.nombre)}</span></button>
-              <span class="racha${r ? " activa" : ""}">${textoRacha}</span>
-            </div>
-            ${lineaSemana}
-            <div class="semanita">${semana}</div>
-          </div>
-        </li>`;
-    }).join("");
-
-    const barraProgreso = (texto, hechos, total) => `
-      <div class="progreso">
-        <div class="texto">${texto} <b>${hechos} de ${total}</b>${hechos === total ? " · ¡Todo hecho!" : ""}</div>
-        <div class="pista"><span style="width:${(hechos / total) * 100}%"></span></div>
-      </div>`;
-    cuerpo.innerHTML = `
-      ${diarios.length ? barraProgreso("Hoy llevas", hechosHoy, diarios.length) : ""}
-      ${semanales.length ? barraProgreso("Objetivos de la semana:", semanalesCumplidos, semanales.length) : ""}
-      <ul class="lista">${filas}</ul>
-      ${mapaHabitos(d)}`;
-  }
-
-  function abrirHabito(id) {
-    const form = document.getElementById("habitos-form");
-    const h = id ? leerHabitos().lista.find(x => x.id === id) : null;
-    habitosEditando = h ? h.id : null;
-    document.getElementById("habitos-form-titulo").textContent = h ? "Editar hábito" : "Añadir hábito";
-    document.getElementById("habitos-borrar").hidden = !h;
-    document.getElementById("habitos-error").textContent = "";
-    form.nombre.value = h?.nombre ?? "";
-    form.objetivo.value = String(h ? objetivo(h) : 7);
-    document.getElementById("habitos-dialogo").showModal();
-    form.nombre.focus();
-  }
-
-  document.getElementById("habitos-form").addEventListener("submit", e => {
-    e.preventDefault();
-    const form = e.target, nombre = form.nombre.value.trim();
-    if (!nombre) { document.getElementById("habitos-error").textContent = "Escribe el hábito."; form.nombre.focus(); return; }
-    const d = leerHabitos(), obj = +form.objetivo.value;
-    if (habitosEditando) d.lista = d.lista.map(h => h.id === habitosEditando ? { ...h, nombre, objetivo: obj } : h);
-    else d.lista.push({ id: nuevoId(), nombre, objetivo: obj, creado: deFecha(new Date()) });
-    guardarHabitos(d);
-    document.getElementById("habitos-dialogo").close();
-    pintarHabitos();
-    avisar(habitosEditando ? "Cambios guardados." : `«${nombre}» añadido.`);
-  });
-
-  document.getElementById("habitos-cancelar").addEventListener("click", () => document.getElementById("habitos-dialogo").close());
-
-  document.getElementById("habitos-borrar").addEventListener("click", () => {
-    const antes = leerHabitos(), h = antes.lista.find(x => x.id === habitosEditando);
-    guardarHabitos({ ...antes, lista: antes.lista.filter(x => x.id !== habitosEditando) });
-    document.getElementById("habitos-dialogo").close();
-    pintarHabitos();
-    avisar(`«${h?.nombre}» borrado.`, () => { guardarHabitos(antes); pintarHabitos(); });
-  });
-
-  document.getElementById("habitos").addEventListener("click", e => {
-    if (e.target.closest("[data-anadir], #habitos-anadir")) return abrirHabito();
-    const editar = e.target.closest("[data-editar]");
-    if (editar) return abrirHabito(editar.dataset.editar);
-    const marcar = e.target.closest("[data-marcar]");
-    if (marcar) {
-      const d = leerHabitos(), { marcar: id, dia } = marcar.dataset;
-      const lista = d.hechos[dia] || [];
-      d.hechos[dia] = lista.includes(id) ? lista.filter(x => x !== id) : [...lista, id];
-      if (!d.hechos[dia].length) delete d.hechos[dia];
-      // Si se marca un día anterior a cuando se creó el hábito, el hábito "empieza" ese día.
-      d.lista = d.lista.map(h => h.id === id && dia < h.creado ? { ...h, creado: dia } : h);
-      guardarHabitos(d);
-      pintarHabitos();
-    }
-  });
-
-
-  /* ---------- Salud ---------- */
-  const CLAVE_SALUD = "panel.salud";
-  const COLOR_ANIMO = "#3987e5", COLOR_ENERGIA = "#d95926";   // paleta validada para fondo oscuro
-  const fmtNumero = (() => {
-    try { return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0, useGrouping: "always" }); }
-    catch { return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 }); }
-  })();
-  const fmtDiaCorto = new Intl.DateTimeFormat("es-ES", { weekday: "short", day: "numeric" });
-  const leerSalud = () => almacen.leer(CLAVE_SALUD) || {};
-  const guardarSalud = d => { if (!almacen.guardar(CLAVE_SALUD, d)) avisar("Este navegador no deja guardar: los cambios se perderán al cerrar."); };
-  const graficosSalud = {};
-
-  // Entiende "7,5", "7.5", "7:30", "7h30" o "7 h 30 min".
-  function leerHoras(texto) {
-    const t = String(texto ?? "").trim().toLowerCase();
-    if (!t) return null;
-    let m = t.match(/^(\d{1,2})\s*(?::|h)\s*(\d{1,2})?\s*(?:m|min)?$/);
-    if (m) return +m[1] + (+m[2] || 0) / 60;
-    m = t.match(/^(\d{1,2})(?:[.,](\d+))?\s*h?$/);
-    if (m) return +`${m[1]}.${m[2] || 0}`;
-    return NaN;
-  }
-  function textoHoras(h) {
-    const total = Math.round(h * 60), hh = Math.floor(total / 60), mm = total % 60;
-    return mm ? `${hh} h ${mm} min` : `${hh} h`;
-  }
-  const leerEntero = t => { const s = String(t ?? "").replace(/[.\s]/g, ""); if (!s) return null; return /^\d+$/.test(s) ? +s : NaN; };
-
-  // Gráfico de barras o líneas de los últimos días, con recuadro de datos al pasar por encima.
-  function graficoSalud({ id, dias, series, tipo, max, marcas, formato, referencia }) {
-    const W = 300, H = 130, izq = 34, abajo = 20, arriba = 8, n = dias.length;
-    const alto = H - abajo - arriba, ancho = W - izq, paso = ancho / n;
-    const min = tipo === "lineas" ? 1 : 0;
-    const y = v => arriba + alto - ((v - min) / (max - min)) * alto;
-    let svg = "";
-    for (const v of marcas) {
-      svg += `<line x1="${izq}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${v === min ? "#383835" : "#2c2c2a"}" stroke-width="1"/>
-              <text x="${izq - 6}" y="${y(v) + 3.5}" text-anchor="end" font-size="10" fill="#898781">${formato.eje(v)}</text>`;
-    }
-    if (referencia) svg += `<line x1="${izq}" x2="${W}" y1="${y(referencia.valor)}" y2="${y(referencia.valor)}" stroke="#898781" stroke-width="1" stroke-dasharray="3 3"/>
-      <text x="${W}" y="${y(referencia.valor) - 4}" text-anchor="end" font-size="9.5" fill="#898781">${referencia.texto}</text>`;
-
-    dias.forEach((d, i) => {
-      const x0 = izq + i * paso, cx = x0 + paso / 2, esHoy = i === n - 1;
-      svg += `<g class="zona" data-grafico="${id}" data-i="${i}">
-        <rect class="fondo" x="${x0 + 1}" y="${arriba}" width="${paso - 2}" height="${alto + abajo}" rx="4" fill="transparent"/>`;
-      if (tipo === "barras") {
-        const v = series[0].valores[i], bw = Math.min(12, paso - 6);
-        if (v > 0) svg += `<path d="${barraRedondeada(cx - bw / 2, y(Math.min(v, max)), bw, y(0) - y(Math.min(v, max)), 3)}" fill="${series[0].color}"/>`;
-      }
-      if (i % 2 === (n - 1) % 2) svg += `<text x="${cx}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="${esHoy ? "#e6edf3" : "#898781"}" font-weight="${esHoy ? 600 : 400}">${d.getDate()}</text>`;
-      svg += `</g>`;
-    });
-
-    if (tipo === "lineas") {
-      for (const s of series) {
-        let tramo = "", trazos = [];
-        s.valores.forEach((v, i) => {
-          const cx = izq + i * paso + paso / 2;
-          if (v == null) { if (tramo) trazos.push(tramo); tramo = ""; return; }
-          tramo += `${tramo ? "L" : "M"}${cx},${y(v)}`;
-        });
-        if (tramo) trazos.push(tramo);
-        svg += trazos.map(t => `<path d="${t}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`).join("");
-        s.valores.forEach((v, i) => {
-          if (v == null) return;
-          svg += `<circle cx="${izq + i * paso + paso / 2}" cy="${y(v)}" r="4" fill="${s.color}" stroke="var(--tarjeta)" stroke-width="2" pointer-events="none"/>`;
-        });
-      }
-    }
-
-    graficosSalud[id] = { dias, series, formato };
-    const leyenda = series.length > 1
-      ? `<div class="leyenda">${series.map(s => `<span><i style="background:${s.color}"></i>${s.nombre}</span>`).join("")}</div>` : "";
-    const resumen = dias.map((d, i) => `${fmtDiaLargo.format(d)}: ${series.map(s => `${s.nombre} ${s.valores[i] == null ? "sin dato" : formato.valor(s.valores[i])}`).join(", ")}`).join(". ");
-    return `${leyenda}
-      <div class="grafico">
-        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(resumen)}">${svg}</svg>
-        <div class="tooltip" hidden></div>
-      </div>`;
-  }
-
-  const media = vals => { const v = vals.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-
-  function pintarSalud() {
-    const cuerpo = document.getElementById("salud-cuerpo");
-    const datos = leerSalud();
-    const hay = Object.keys(datos).length > 0;
-    document.getElementById("salud-anadir").hidden = !hay;
-
-    if (!hay) {
-      cuerpo.innerHTML = `
-        <div class="vacio">
-          <p>Apunta cada día cuánto has dormido, tu ejercicio o tus pasos, y cómo andas de ánimo y energía. Verás cómo evolucionan.</p>
-          <div><button class="boton" data-anadir>Apuntar hoy</button></div>
-        </div>`;
-      return;
-    }
-
-    const hoy = inicioDia(new Date());
-    const dias = Array.from({ length: 14 }, (_, i) => inicioDia(hoy, i - 13));
-    const de = campo => dias.map(d => datos[deFecha(d)]?.[campo] ?? null);
-    const sueno = de("sueno"), min = de("min"), pasos = de("pasos"), animo = de("animo"), energia = de("energia");
-    const hoyD = datos[deFecha(hoy)] || {};
-    const media7 = vals => media(vals.slice(-7));
-
-    const tile = (et, val, nota) => `<div class="cifra"><div class="et">${et}</div><div class="val">${val ?? "—"}${nota ? ` <span class="nota">${nota}</span>` : ""}</div></div>`;
-    const ejercicioHoy = [hoyD.min != null ? `${hoyD.min} min` : null, hoyD.pasos != null ? `${fmtNumero.format(hoyD.pasos)} pasos` : null].filter(Boolean).join(" · ") || null;
-
-    // Pasos o minutos: se muestra lo que más se haya apuntado (son medidas distintas, no se mezclan en un eje).
-    const usaPasos = pasos.filter(v => v != null).length >= min.filter(v => v != null).length;
-    const actividad = usaPasos ? pasos : min;
-    const maxAct = maximoBonito(Math.max(...actividad.map(v => v || 0)));
-    const maxSueno = Math.max(...sueno.map(v => v || 0)) > 10 ? Math.ceil(Math.max(...sueno.map(v => v || 0)) / 2) * 2 : 10;
-    const mSueno = media7(sueno), mAct = media7(actividad), mAnimo = media7(animo), mEnergia = media7(energia);
-
-    cuerpo.innerHTML = `
-      <div class="salud-hoy">
-        ${tile("Dormiste anoche",hoyD.sueno != null ? textoHoras(hoyD.sueno) : null)}
-        ${tile("Ejercicio hoy", ejercicioHoy)}
-        ${tile("Ánimo hoy", hoyD.animo, hoyD.animo ? "/ 5" : "")}
-        ${tile("Energía hoy", hoyD.energia, hoyD.energia ? "/ 5" : "")}
-      </div>
-      <div class="salud-graficos">
-        <div>
-          <p class="subtitulo">Sueño · últimos 14 días${mSueno != null ? ` · media semanal ${textoHoras(mSueno)}` : ""}</p>
-          ${graficoSalud({ id: "sueno", dias, tipo: "barras", max: maxSueno, marcas: [0, maxSueno / 2, maxSueno], referencia: { valor: 8, texto: "8 h" },
-              series: [{ nombre: "Sueño", color: "var(--salud)", valores: sueno }],
-              formato: { eje: v => `${v} h`, valor: textoHoras } })}
-        </div>
-        <div>
-          <p class="subtitulo">${usaPasos ? "Pasos" : "Ejercicio"} · últimos 14 días${mAct != null ? ` · media semanal ${usaPasos ? fmtNumero.format(mAct) : Math.round(mAct) + " min"}` : ""}</p>
-          ${graficoSalud({ id: "actividad", dias, tipo: "barras", max: maxAct, marcas: [0, maxAct / 2, maxAct],
-              series: [{ nombre: usaPasos ? "Pasos" : "Ejercicio", color: "#199e70", valores: actividad }],
-              formato: usaPasos ? { eje: v => v >= 1000 ? `${String(Math.round(v / 100) / 10).replace(".", ",")} mil` : fmtNumero.format(v), valor: v => `${fmtNumero.format(v)} pasos` }
-                                : { eje: v => `${fmtNumero.format(v)}′`, valor: v => `${v} min` } })}
-        </div>
-        <div>
-          <p class="subtitulo">Ánimo y energía · últimos 14 días${mAnimo != null || mEnergia != null ? ` · media semanal ${[mAnimo, mEnergia].map(v => v == null ? "—" : v.toFixed(1).replace(".", ",")).join(" y ")}` : ""}</p>
-          ${graficoSalud({ id: "animo", dias, tipo: "lineas", max: 5, marcas: [1, 3, 5],
-              series: [{ nombre: "Ánimo", color: COLOR_ANIMO, valores: animo }, { nombre: "Energía", color: COLOR_ENERGIA, valores: energia }],
-              formato: { eje: v => String(v), valor: v => `${v} / 5` } })}
-        </div>
-      </div>`;
-  }
-
-  function cargarDiaSalud(fecha) {
-    const form = document.getElementById("salud-form"), d = leerSalud()[fecha] || {};
-    form.sueno.value = d.sueno != null ? String(Math.round(d.sueno * 100) / 100).replace(".", ",") : "";
-    form.min.value = d.min ?? "";
-    form.pasos.value = d.pasos ?? "";
-    for (const campo of ["animo", "energia"]) for (const r of form[campo]) r.checked = +r.value === d[campo];
-    document.getElementById("salud-borrar").hidden = !leerSalud()[fecha];
-    document.getElementById("salud-form-titulo").textContent = leerSalud()[fecha] ? "Editar el día" : "Apuntar el día";
-  }
-
-  function abrirSalud(fecha = deFecha(new Date())) {
-    const form = document.getElementById("salud-form");
-    form.fecha.value = fecha;
-    document.getElementById("salud-error").textContent = "";
-    cargarDiaSalud(fecha);
-    document.getElementById("salud-dialogo").showModal();
-    form.sueno.focus();
-  }
-
-  const formSalud = document.getElementById("salud-form");
-  formSalud.fecha.addEventListener("change", e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) cargarDiaSalud(e.target.value); });
-  // Tocar otra vez una nota del 1 al 5 la quita.
-  let estabaMarcado = false;
-  formSalud.addEventListener("pointerdown", e => { const r = e.target.closest(".escala label")?.querySelector("input"); estabaMarcado = !!r?.checked; });
-  formSalud.addEventListener("click", e => {
-    const r = e.target.closest(".escala label")?.querySelector("input");
-    if (r && estabaMarcado && e.target === r) { r.checked = false; estabaMarcado = false; }
-  });
-
-  formSalud.addEventListener("submit", e => {
-    e.preventDefault();
-    const form = e.target, error = document.getElementById("salud-error"), fecha = form.fecha.value;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { error.textContent = "Elige el día."; form.fecha.focus(); return; }
-    const sueno = leerHoras(form.sueno.value), minutos = leerEntero(form.min.value), pasos = leerEntero(form.pasos.value);
-    if (Number.isNaN(sueno) || sueno > 24) { error.textContent = "Las horas no se entienden. Escríbelas así: 7,5 o 7:30"; form.sueno.focus(); return; }
-    if (Number.isNaN(minutos) || minutos > 1440) { error.textContent = "Los minutos de ejercicio deben ser un número, por ejemplo 30."; form.min.focus(); return; }
-    if (Number.isNaN(pasos) || pasos > 200000) { error.textContent = "Los pasos deben ser un número, por ejemplo 8000."; form.pasos.focus(); return; }
-    const animo = +(form.querySelector("input[name=animo]:checked")?.value || 0) || null;
-    const energia = +(form.querySelector("input[name=energia]:checked")?.value || 0) || null;
-    const dia = {};
-    if (sueno != null) dia.sueno = Math.round(sueno * 100) / 100;
-    if (minutos != null) dia.min = minutos;
-    if (pasos != null) dia.pasos = pasos;
-    if (animo) dia.animo = animo;
-    if (energia) dia.energia = energia;
-    if (!Object.keys(dia).length) { error.textContent = "Apunta al menos un dato."; form.sueno.focus(); return; }
-    const datos = leerSalud();
-    datos[fecha] = dia;
-    guardarSalud(datos);
-    document.getElementById("salud-dialogo").close();
-    pintarSalud();
-    avisar(`Guardado: ${fecha === deFecha(new Date()) ? "hoy" : fmtFecha.format(aFecha(fecha))}.`);
-  });
-
-  document.getElementById("salud-cancelar").addEventListener("click", () => document.getElementById("salud-dialogo").close());
-
-  document.getElementById("salud-borrar").addEventListener("click", () => {
-    const antes = leerSalud(), fecha = formSalud.fecha.value, despues = { ...antes };
-    delete despues[fecha];
-    guardarSalud(despues);
-    document.getElementById("salud-dialogo").close();
-    pintarSalud();
-    avisar(`Día ${fmtFecha.format(aFecha(fecha))} borrado.`, () => { guardarSalud(antes); pintarSalud(); });
-  });
-
-  const tarjetaSalud = document.getElementById("salud");
-  tarjetaSalud.addEventListener("click", e => {
-    if (e.target.closest("[data-anadir], #salud-anadir")) return abrirSalud();
-    const zona = e.target.closest(".zona[data-grafico]");
-    if (zona) return abrirSalud(deFecha(graficosSalud[zona.dataset.grafico].dias[+zona.dataset.i]));
-  });
-  tarjetaSalud.addEventListener("pointerover", e => {
-    const zona = e.target.closest(".zona[data-grafico]");
-    tarjetaSalud.querySelectorAll(".tooltip").forEach(t => { if (!zona || !zona.closest(".grafico").contains(t)) t.hidden = true; });
-    if (!zona) return;
-    const g = graficosSalud[zona.dataset.grafico], i = +zona.dataset.i, tip = zona.closest(".grafico").querySelector(".tooltip");
-    tip.innerHTML = `<b>${mayus(fmtDiaLargo.format(g.dias[i]))}</b>` + g.series.map(s =>
-      `<span>${g.series.length > 1 ? `<i style="background:${s.color}"></i>` : ""}${s.nombre}: ${s.valores[i] == null ? "sin dato" : g.formato.valor(s.valores[i])}</span>`).join("<br>");
-    const caja = zona.getBoundingClientRect(), padre = tip.parentElement.getBoundingClientRect();
-    tip.style.left = `${Math.min(Math.max(caja.left + caja.width / 2 - padre.left, 80), padre.width - 80)}px`;
-    tip.style.top = `${caja.top - padre.top + 4}px`;
-    tip.hidden = false;
-  });
-  tarjetaSalud.addEventListener("pointerleave", () => tarjetaSalud.querySelectorAll(".tooltip").forEach(t => t.hidden = true));
-
-
   /* ---------- Suscripciones ---------- */
   const CLAVE_SUBS = "panel.suscripciones";
   const TEXTO_CADA = { 1: "cada mes", 3: "cada 3 meses", 6: "cada 6 meses", 12: "cada año" };
@@ -3848,35 +3321,21 @@
     const cobrosHoy = cobrosFijosDelMes(claveMes(hoy)).filter(c => c.fecha === hoyClave);
     if (cobrosHoy.length) linea("subs", "suscripciones", `Hoy se cobra ${cobrosHoy.slice(0, 2).map(c => `«${esc(c.concepto)}» (${euros(c.importe)})`).join(" y ")}${cobrosHoy.length > 2 ? ` y ${cobrosHoy.length - 2} más` : ""}.`);
 
-    // Hábitos: lo que queda hoy y la mejor racha.
-    const h = leerHabitos();
-    if (h.lista.length) {
-      const diarios = h.lista.filter(x => objetivo(x) === 7);
-      const faltan = diarios.filter(x => !hecho(h, x.id, hoyClave)).length;
-      const rachas = h.lista.map(x => objetivo(x) === 7
-        ? { nombre: x.nombre, n: racha(h, x.id), texto: n => plural(n, "día seguido", "días seguidos") }
-        : { nombre: x.nombre, n: rachaSemanal(h, x), texto: n => plural(n, "semana seguida", "semanas seguidas") })
-        .filter(x => x.n > 0).sort((a, b) => b.n - a.n);
-      const partes = [];
-      if (diarios.length) partes.push(faltan ? `te ${faltan === 1 ? "queda <b>1 hábito</b>" : `quedan <b>${faltan} hábitos</b>`} por marcar hoy` : "<b>ya has hecho todos tus hábitos de hoy</b>");
-      if (rachas.length) partes.push(`tu mejor racha: «${esc(rachas[0].nombre)}», ${rachas[0].texto(rachas[0].n)}`);
-      else partes.push("hoy es buen día para empezar una racha");
-      linea("habitos", "habitos", partes.join("; ").replace(/^(<b>)?(.)/, (m, b, c) => (b || "") + c.toUpperCase()) + ".");
-    }
 
     document.getElementById("resumen-hoy").innerHTML = lineas.join("");
   }
 
   /* ---------- Copia de seguridad ---------- */
   const CLAVE_ULTIMA_COPIA = "panel.ultimaCopia";
-  const CLAVES_DATOS = [CLAVE_AGENDA, CLAVE_VENCE, CLAVE_DINERO, CLAVE_SUBS, CLAVE_HABITOS, CLAVE_SALUD, CLAVE_HUCHA, CLAVE_HUCHAS, CLAVE_EXTRACTO, CLAVE_VERSION_HUCHAS];
+  // Hábitos y Salud ya no se muestran, pero lo que hubiera apuntado se conserva y viaja en la copia.
+  const CLAVES_DATOS = [CLAVE_AGENDA, CLAVE_VENCE, CLAVE_DINERO, CLAVE_SUBS, "panel.habitos", "panel.salud", CLAVE_HUCHA, CLAVE_HUCHAS, CLAVE_EXTRACTO, CLAVE_VERSION_HUCHAS];
   let copiaPendiente = null;
 
   // Las tarjetas se dibujan aquí, al entrar en un perfil, cuando todo el código ya está cargado (nunca antes).
   // Si una falla, lo dice en su sitio y las demás siguen: un error no puede impedir entrar ni guardar una copia.
   function pintarTodo() {
     try { actualizarHuchas(); } catch (e) { console.error(e); }
-    const tarjetas = { agenda: pintarAgenda, vence: pintarVence, dinero: pintarDinero, subs: pintarSubs, habitos: pintarHabitos, salud: pintarSalud, hucha: pintarHucha, analisis: pintarAnalisis };
+    const tarjetas = { agenda: pintarAgenda, vence: pintarVence, dinero: pintarDinero, subs: pintarSubs, hucha: pintarHucha, analisis: pintarAnalisis };
     for (const [id, pintar] of Object.entries(tarjetas)) {
       try { pintar(); } catch (e) {
         console.error(id, e);
@@ -3904,8 +3363,6 @@
     n(d[CLAVE_VENCE]?.length, "vencimiento", "vencimientos");
     n(d[CLAVE_DINERO]?.length, "movimiento de dinero", "movimientos de dinero");
     n(d[CLAVE_SUBS]?.length, "gasto fijo", "gastos fijos");
-    n(d[CLAVE_HABITOS]?.lista?.length, "hábito", "hábitos");
-    n(d[CLAVE_SALUD] && Object.keys(d[CLAVE_SALUD]).length, "día de salud", "días de salud");
     n(d[CLAVE_HUCHAS]?.length, "hucha", "huchas");
     n(d[CLAVE_HUCHA]?.length, "movimiento de la hucha", "movimientos de las huchas");
     return partes;
